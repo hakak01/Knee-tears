@@ -1,0 +1,60 @@
+# knee-tears — notes for Claude
+
+Owner is a surgeon, not a programmer: plain English, short replies. Read SPEC.md (what to build, build order, rules)
+and PROGRESS.md (done / next / known problems). Do ONE build-order step per session, then stop and ask.
+
+## What it is
+Mixed-reality (Meta Quest 3 Browser, WebXR immersive-ar passthrough) knee arthroscopy box simulator. A real box with holes
+(AL, AM, LOW = bottom hole, optional TOP / TOP-AM / LOW-AM); the virtual Open Knee(s) **oks008** right knee sits inside;
+the right controller holds the scope rod, the left the probe. Copied from **hakak01/Kn33-box** (read-only; never change it;
+clone it next to this repo and search only what you need). Changes for knee-tears are marked "knee-tears" in comments.
+
+## Stack / layout (same as Kn33-box; no build step for the app)
+- `index.html` + ES modules in `js/`; three.js 0.176.0 + three-mesh-bvh 0.9.1 from jsDelivr (import map); Draco GLB.
+- GitHub Pages from the main branch root (`.nojekyll`). URL once Pages is on: https://hakak01.github.io/Knee-tears/
+- `models/knee/` = built files (commit them; NEVER read these binaries into context): knee.glb (16 parts, full detail),
+  collision.glb (simplified invisible copies), knee_sdf.bin (distance fields from the collision copies), manifest.json
+  (frame, portals, numbers), motion.json (flexion table), soft.glb / soft.json / soft_cavity.bin (soft tissue).
+- `assets/oks008/stl/` = the 16 source STLs (CC BY 4.0). `tools/motion/oks003_motion.json` = Kn33-box motion (source).
+
+## Build (dev only, ~5 min): `cd tools/parts && npm install && npm run build`
+1. `build_oks008.mjs`: STL -> knee.glb (no simplify, no mirror), collision.glb (meshopt ≤0.15 mm), knee_sdf.bin, manifest.
+2. `motion008.mjs`: oks003 motion scaled ×1.168 to oks008, femur seated on the tibial cartilage -> motion.json.
+3. `soft.mjs`: soft tissue around the bones. 4. `targets.mjs`: prints tour stops / drill targets (copy into
+   js/tourmath.js STOPS, js/trimath.js DRILL by hand when the knee changes).
+
+## Knee frame (metres in the app, mm in tools)
+Origin = middle of the two tibial plateau centres; +x medial, +y up the tibial shaft, +z front. oks008 MRI frame:
+medial −x, anterior +y, proximal +z (a right knee: no mirror). Portals (mm): AL (−25, 10.8, 51.7), AM (24, 9.2, 51.3),
+AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×0.95 (js/kneescale.js).
+
+## Key files
+- `js/main.js` wiring; `js/settings.js` (key `knee-tears-settings-v1`; first start copies Kn33-box settings
+  `kn33-box-settings-v1`; never deletes Kn33-box's Quest anchor: `box.cal.anchorOwn`; side forced to right).
+- `js/boxmode.js` / `js/boxmath.js`: box calibration (AL, AM, LOW + wall touches), hole lock, knee placement
+  (`kneePlacement`, `SITES`: 90° + extension AL hole = AL portal, AM = AM; figure-of-4 LOW = AL portal, AL hole = AM
+  portal), instrument stop (`STOP`, `clearance`, "Probe to joint" `_passFront`).
+- `js/knee.js` (load, pose, menisci slide, ligaments / quad tendon follow), `js/kneeparts.js`, `js/kneemath.js`
+  (portals, `PORTAL_EXT`), `js/posefit.js` / `posemath.js` / `kneemotion.js` / `kneepose.js` (positions, motion table),
+  `js/sdf.js` (distance fields), `js/soft.js` / `softfollow.js` (soft tissue bends with the bones).
+- `js/scope.js` (scope picture + FPS line), `js/rod.js`, `js/probe.js`, `js/calibration.js` / `calibmath.js` /
+  `shaftcal.js` (rod / probe calibration), `js/menu.js` / `panel.js` (in-VR panel; Knee page has the credit line).
+- Haptics: `js/contactmath.js` `pulseFor` / `meniscusBuzz`, `js/contact.js`, `js/boxmode.js` — vibration ONLY for the
+  probe on the meniscus (touch, slide, press). Calibration "hold still / captured" buzzes are kept.
+- `js/tri.js` / `trimath.js` (5 drill targets), `js/tour.js` / `tourmath.js` (tour stops).
+
+## Tests (run from repo root)
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics>.test.mjs`;
+  `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
+- Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
+  `node tests/<phase1|phase2|phase3|v4|v43|v45>.test.cjs <dir> http://localhost:8123/index.html`.
+  `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
+  (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
+  Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.
+
+## Rules (from SPEC)
+- Never move one oks008 part relative to the others (only flexion). No mirroring (right knee only).
+- Never simplify visible meshes; collision copies only for checks. FPS target ≥72 on Quest; if low, ASK before
+  simplifying bone shafts / fibula / quad tendon.
+- Credit Open Knee(s) (CREDITS.md + Knee page line + index.html #credit). motion.json is CC BY-SA 3.0 (oks003 data).
+- Commit on the session's claude/ branch; no PR unless asked. At session end update this file and PROGRESS.md.
