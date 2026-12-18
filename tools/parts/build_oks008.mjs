@@ -1,6 +1,6 @@
 // knee-tears: build the knee from Open Knee(s) specimen oks008 (RIGHT knee, male, 40 y), smoothed surfaces (*LVTIT*.stl).
-// Adapted from Kn33-box tools/parts/trueknee.mjs (oks003). Differences: NO mirroring (oks008 is already a right knee), NO
-// simplification of what is shown (full LVTIT detail), 16 parts (+ fibula, quadriceps tendon), and separate simplified
+// Adapted from Kn33-box tools/parts/trueknee.mjs (oks003). Differences: NO mirroring (oks008 is already a right knee), full
+// LVTIT detail for what is shown EXCEPT lighter copies of the fibula, quadriceps tendon and tibial shaft (step 5b, owner OK), 16 parts (+ fibula, quadriceps tendon), and separate simplified
 // INVISIBLE collision copies (bone + cartilage, menisci) from which the distance fields are made.
 // Steps: read the STLs (mm, MRI frame of oks008: +x lateral, +y anterior, +z proximal) -> ONE rigid move into the app frame
 // (all parts together: they stay registered) -> portal points -> files:
@@ -144,6 +144,34 @@ for (const k of COLLIDE) {
   collideErr[k] = +(err * scale * 1000).toFixed(3);
 }
 
+// ---------- 5b. knee-tears (owner OK, 18 Dec 2026, FPS 50–60 on the Quest): lighter SHOWN copies of parts never seen up
+// close: the whole fibula and quadriceps tendon, and the tibial SHAFT only (femur: see below). The joint ends (everything the
+// scope sees: the whole femur, the plateau and its rim, the tubercle down to 30 mm below the joint line) keep every triangle.
+// A shaft triangle = all 3 corners past the cut height; it is simplified with its border locked, so it joins the untouched
+// joint end at the same vertices (no crack). Collision copies, SDF, portals and axes use the full meshes (M).
+const SHOWN_ERR_MM = 0.05;                                  // lighter copies: at most this far from the real surface
+const LIGHT = {                                            // part -> keep full detail where keep(y mm) is true
+  fibula: () => false, quadriceps_tendon: () => false,
+  // femur: NOT lightened. The scan ends 111.8 mm up, only ~11 mm above the pouch top (patella top 60.5 + 40 mm): ~2,000
+  // triangles at most, not worth any risk in the pouch.
+  tibia: y => y > -30,                                      // 30 mm below the joint line and up
+};
+const S = { ...M }, lightInfo = {};
+for (const [k, keep] of Object.entries(LIGHT)) {
+  const m = M[k], pos = Float32Array.from(m.V), scale = MeshoptSimplifier.getScale(pos, 3);
+  const kept = [], shaft = [];
+  for (let t = 0; t < m.T.length; t += 3) {
+    const far = [0, 1, 2].every(j => !keep(m.V[3 * m.T[t + j] + 1] * 1000));
+    (far ? shaft : kept).push(m.T[t], m.T[t + 1], m.T[t + 2]);
+  }
+  const [I, err] = MeshoptSimplifier.simplify(Uint32Array.from(shaft), pos, 3, 0, SHOWN_ERR_MM / 1000 / scale, ['LockBorder']);
+  const all = [...kept, ...I], used = new Int32Array(pos.length / 3).fill(-1), V = [], T = new Uint32Array(all.length);
+  for (let j = 0; j < all.length; j++) { const v = all[j]; if (used[v] < 0) { used[v] = V.length / 3; V.push(m.V[3 * v], m.V[3 * v + 1], m.V[3 * v + 2]); } T[j] = used[v]; }
+  S[k] = { V: Float64Array.from(V), T };
+  lightInfo[k] = { fullTris: m.T.length / 3, keptTris: kept.length / 3, shaftTris: shaft.length / 3, shaftNowTris: I.length / 3,
+    errMM: +(err * scale * 1000).toFixed(3) };
+}
+
 // ---------- 6. GLB files (Draco) ----------
 fs.mkdirSync(OUT, { recursive: true });
 const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({
@@ -161,7 +189,7 @@ async function writeGLB(file, meshes, sceneName) {
   fs.writeFileSync(path.join(OUT, file), glb);
   return glb.length;
 }
-const glbBytes = await writeGLB('knee.glb', M, 'knee');
+const glbBytes = await writeGLB('knee.glb', S, 'knee');   // knee-tears: S = M with the lighter copies (5b)
 const colBytes = await writeGLB('collision.glb', C, 'collision');
 
 // ---------- 7. SDF fields from the collision copies (tools/parts/sdfbuild.mjs, as Kn33-box) ----------
@@ -196,8 +224,8 @@ fs.writeFileSync(path.join(OUT, 'knee_sdf.bin'), gz);
 
 // ---------- 8. manifest ----------
 const triCount = S => Object.fromEntries(Object.entries(S).map(([k, m]) => [k, m.T.length / 3]));
-const tris = triCount(M), ctris = triCount(C);
-const closed = Object.fromEntries(Object.entries(M).map(([k, m]) => { const T = []; for (let t = 0; t < m.T.length; t += 3) T.push([m.T[t], m.T[t + 1], m.T[t + 2]]); return [k, edgeStats(T).open]; }));
+const tris = triCount(S), fullTris = triCount(M), ctris = triCount(C);
+const closed = Object.fromEntries(Object.entries(S).map(([k, m]) => { const T = []; for (let t = 0; t < m.T.length; t += 3) T.push([m.T[t], m.T[t + 1], m.T[t + 2]]); return [k, edgeStats(T).open]; }));
 // shaftLeanDeg: lean of the tibial shaft vs the frame's +y. Here +y IS the shaft axis (slice centres above), so 0. The app's
 // own estimate (js/kneemath.js shaftLean: vertex centroids at the cut end) reads the oblique cut end of this scan (−8°).
 const numbers = { condyleWidthMM: r1(condyleW), plateauWidthMM: r1(plateauW), plateauDepthMM: r1(plateauD), mriFlexionDeg: r1(flexDeg),
@@ -210,6 +238,8 @@ const man = {
   // MRI (mm, oks008) -> app: p_app = [X·(p−J), Y·(p−J), Z·(p−J)] / 1000 (no mirror)
   mriFrame: { mirrorX: false, J: J.map(v => +v.toFixed(6)), X: X.map(v => +v.toFixed(9)), Y: Y.map(v => +v.toFixed(9)), Z: Z.map(v => +v.toFixed(9)) },
   portalsMM: portals, portalRule: PORTAL, numbers, tris, openEdges: closed,
+  lighter: { maxErrMM: SHOWN_ERR_MM, fullTris: Object.values(fullTris).reduce((a, b) => a + b, 0), parts: lightInfo,
+    note: 'shown copies of the fibula, quadriceps tendon and the tibial shaft below -30 mm (femur and joint untouched); owner OK 18 Dec 2026' },
   glb: { file: 'knee.glb', bytes: glbBytes, parts: Object.keys(PARTS) },
   collision: { file: 'collision.glb', bytes: colBytes, maxErrMM: COLLIDE_ERR_MM, errMM: collideErr, tris: ctris, note: 'invisible; only for the distance fields' },
   sdf: { file: 'knee_sdf.bin', bytes: gz.length, fields: fields.map(f => ({ key: f.key, parts: f.parts })),
@@ -220,6 +250,7 @@ fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(man, null, 2) +
 // ---------- numbers only ----------
 const sum = o => Object.values(o).reduce((s, n) => s + n, 0);
 log(`shown: ${sum(tris)} triangles (${Object.entries(tris).map(([k, n]) => `${k} ${n}`).join(', ')})`);
+log(`lighter (≤ ${SHOWN_ERR_MM} mm): ${Object.entries(lightInfo).map(([k, o]) => `${k} ${o.fullTris} -> ${o.keptTris + o.shaftNowTris} (kept ${o.keptTris}, ${o.errMM} mm)`).join(', ')}`);
 log(`collision copies: ${sum(ctris)} triangles (${Object.entries(ctris).map(([k, n]) => `${k} ${n} (${collideErr[k]} mm)`).join(', ')})`);
 log(`open edges: ${Object.entries(closed).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`);
 log(`condyle width ${r1(condyleW)} mm · plateau width ${r1(plateauW)} mm, depth ${r1(plateauD)} mm`);

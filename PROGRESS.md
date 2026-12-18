@@ -19,9 +19,18 @@
 - Settings: own key; first start copies Kn33-box calibrations (rod, probe, box); never deletes Kn33-box's Quest anchor.
 - All tests pass: 10 Node tests, 6 browser (Quest emulator) tests.
 
+### Step 1b (18 Dec 2026): lighter parts for frame rate (owner OK; Quest FPS was 50–60)
+- `build_oks008.mjs` step 5b: lighter SHOWN copies (≤ 0.05 mm from the real surface) of the fibula (43,740 -> 2,634
+  triangles), quadriceps tendon (42,768 -> 2,090) and the tibial shaft below 30 mm under the joint line (tibia 35,478 ->
+  23,506; the top 20,669 untouched). Shaft border locked: no crack. Femur NOT lightened (scan ends ~11 mm above the pouch).
+- Knee now 422,214 triangles (was 515,970, −18 %); knee.glb 0.68 MB. Collision copies, distance fields, portals, motion
+  unchanged. Soft tissue rebuilt: same, but the 18 random synovial fronds sit in slightly different spots.
+- Tests: knee test counts updated; size test no longer checks the unused mesh-lean estimate. All 10 Node + 6 browser pass.
+
 ## Next
 - Owner: test step 1 on the Quest (calibration, 3 positions, probe-on-meniscus buzz, FPS ≥ 72).
-- If FPS < 72: propose simplifying bone shafts / fibula / quad tendon, ASK first.
+- Owner: check FPS again on the Quest with the lighter parts. If still < 72, ideas (ASK first): Knee look HIDDEN in MR (the
+  see-through knee is drawn for both eyes as well as in the scope), lower scope picture size, or more lightening.
 - Step 2 (only after the owner says go): tear system + common tears (SPEC section A).
 
 ## Known problems / notes

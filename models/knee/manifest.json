@@ -82,10 +82,10 @@
   "tris": {
     "femur": 34020,
     "femoral_cartilage": 35964,
-    "tibia": 35478,
+    "tibia": 23506,
     "tibial_cartilage_m": 38394,
     "tibial_cartilage_l": 43740,
-    "fibula": 43740,
+    "fibula": 2634,
     "patella": 19224,
     "patellar_cartilage": 43254,
     "meniscus_m": 42282,
@@ -95,7 +95,7 @@
     "mcl": 21600,
     "lcl": 9600,
     "patellar_tendon": 43740,
-    "quadriceps_tendon": 42768
+    "quadriceps_tendon": 2090
   },
   "openEdges": {
     "femur": 0,
@@ -115,9 +115,37 @@
     "patellar_tendon": 0,
     "quadriceps_tendon": 0
   },
+  "lighter": {
+    "maxErrMM": 0.05,
+    "fullTris": 515970,
+    "parts": {
+      "fibula": {
+        "fullTris": 43740,
+        "keptTris": 0,
+        "shaftTris": 43740,
+        "shaftNowTris": 2634,
+        "errMM": 0.05
+      },
+      "quadriceps_tendon": {
+        "fullTris": 42768,
+        "keptTris": 0,
+        "shaftTris": 42768,
+        "shaftNowTris": 2090,
+        "errMM": 0.049
+      },
+      "tibia": {
+        "fullTris": 35478,
+        "keptTris": 20669,
+        "shaftTris": 14809,
+        "shaftNowTris": 2837,
+        "errMM": 0.05
+      }
+    },
+    "note": "shown copies of the fibula, quadriceps tendon and the tibial shaft below -30 mm (femur and joint untouched); owner OK 18 Dec 2026"
+  },
   "glb": {
     "file": "knee.glb",
-    "bytes": 809192,
+    "bytes": 678036,
     "parts": [
       "femur",
       "femoral_cartilage",

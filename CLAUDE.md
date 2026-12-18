@@ -12,13 +12,14 @@ clone it next to this repo and search only what you need). Changes for knee-tear
 ## Stack / layout (same as Kn33-box; no build step for the app)
 - `index.html` + ES modules in `js/`; three.js 0.176.0 + three-mesh-bvh 0.9.1 from jsDelivr (import map); Draco GLB.
 - GitHub Pages from the main branch root (`.nojekyll`). URL once Pages is on: https://hakak01.github.io/Knee-tears/
-- `models/knee/` = built files (commit them; NEVER read these binaries into context): knee.glb (16 parts, full detail),
+- `models/knee/` = built files (commit them; NEVER read these binaries into context): knee.glb (16 parts, full detail
+  except lighter fibula / quad tendon / tibial shaft below −30 mm, ≤0.05 mm, owner OK 18 Dec 2026),
   collision.glb (simplified invisible copies), knee_sdf.bin (distance fields from the collision copies), manifest.json
   (frame, portals, numbers), motion.json (flexion table), soft.glb / soft.json / soft_cavity.bin (soft tissue).
 - `assets/oks008/stl/` = the 16 source STLs (CC BY 4.0). `tools/motion/oks003_motion.json` = Kn33-box motion (source).
 
 ## Build (dev only, ~5 min): `cd tools/parts && npm install && npm run build`
-1. `build_oks008.mjs`: STL -> knee.glb (no simplify, no mirror), collision.glb (meshopt ≤0.15 mm), knee_sdf.bin, manifest.
+1. `build_oks008.mjs`: STL -> knee.glb (no mirror; step 5b lightens only fibula, quad tendon, tibial shaft), collision.glb (meshopt ≤0.15 mm), knee_sdf.bin, manifest.
 2. `motion008.mjs`: oks003 motion scaled ×1.168 to oks008, femur seated on the tibial cartilage -> motion.json.
 3. `soft.mjs`: soft tissue around the bones. 4. `targets.mjs`: prints tour stops / drill targets (copy into
    js/tourmath.js STOPS, js/trimath.js DRILL by hand when the knee changes).
@@ -54,7 +55,7 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
 
 ## Rules (from SPEC)
 - Never move one oks008 part relative to the others (only flexion). No mirroring (right knee only).
-- Never simplify visible meshes; collision copies only for checks. FPS target ≥72 on Quest; if low, ASK before
-  simplifying bone shafts / fibula / quad tendon.
+- Never simplify visible meshes, except the owner-approved lighter fibula / quad tendon / tibial shaft (done). FPS target
+  ≥72 on Quest; anything more to simplify: ASK first. Femur left full (its scan ends ~11 mm above the pouch).
 - Credit Open Knee(s) (CREDITS.md + Knee page line + index.html #credit). motion.json is CC BY-SA 3.0 (oks003 data).
 - Commit on the session's claude/ branch; no PR unless asked. At session end update this file and PROGRESS.md.
