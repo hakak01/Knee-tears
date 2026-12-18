@@ -1,0 +1,5 @@
+node_modules/
+tools/atlas/oks003/
+# STL sources: only the oks008 set in assets/ is kept
+*.stl
+!assets/oks008/stl/*.stl

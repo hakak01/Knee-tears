@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1a20">
+  <title>knee-tears · knee arthroscopy box simulator</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0f1a20; color: #e6eef2; font: 15px system-ui, sans-serif; overflow: hidden; }
+    #view { position: fixed; inset: 0; }
+    #ui { position: fixed; left: 12px; top: 12px; right: 12px; max-width: 560px; display: flex; flex-direction: column; gap: 8px; }
+    h1 { margin: 0; font-size: 20px; } h1 small { color: #8fb0b8; font-weight: 400; font-size: 13px; }
+    button { font: 600 16px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 2px solid #3a525c; background: #24343c; color: #fff; }
+    button:disabled { opacity: 0.4; } #btnEnter { background: #0a6f8f; border-color: #2fa4c8; font-size: 18px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    #status, #numbers { background: #16252dcc; padding: 8px 10px; border-radius: 8px; }
+    #numbers { color: #9fe0ff; } #loading { color: #ffe08a; }
+    #credit { color: #8fb0b8; font-size: 12px; }
+    #debug { position: fixed; left: 12px; bottom: 12px; margin: 0; font: 12px ui-monospace, monospace; color: #8fb0b8; background: #16252daa; padding: 6px 8px; border-radius: 6px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.176.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.1/build/index.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="view"></div>
+  <div id="ui">
+    <h1>knee-tears <small id="version"></small><br><small>Knee arthroscopy box simulator (meniscal tears) · Open Knee(s) oks008 knee</small></h1>
+    <div class="row">
+      <button id="btnEnter" disabled>Enter MR</button>
+      <button id="btnExit" hidden>Exit MR</button>
+      <button id="btnSide" disabled>Knee side: RIGHT</button>
+      <button id="btnSize">Knee size</button>
+    </div>
+    <div class="row">
+      <button id="btnExport">Export settings</button>
+      <button id="btnImport">Import settings</button>
+      <input id="fileImport" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div id="loading">Loading the knee…</div>
+    <div id="status">Starting…</div>
+    <div id="numbers"></div>
+    <div id="credit">Knee anatomy: Open Knee(s) Development Team, Open Knee(s) (doi:10.18735/b0zv-n395), CC BY 4.0. See CREDITS.md.</div>
+  </div>
+  <pre id="debug"></pre>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

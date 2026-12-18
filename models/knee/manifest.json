@@ -1,0 +1,209 @@
+{
+  "source": "Open Knee(s) oks008 (right knee, male, 40 y), smoothed surfaces *_LVTIT*.stl, Open Knee(s) Development Team, doi:10.18735/b0zv-n395, CC BY 4.0",
+  "side": "right (as scanned, not mirrored; the app mirrors it for a left knee)",
+  "frame": "metres; origin = joint centre (middle of the two tibial plateau centres); +x medial, +y up the tibia, +z front; MRI pose = rest pose",
+  "tibia": {
+    "J": [
+      0,
+      0,
+      0
+    ],
+    "e2": [
+      1,
+      0,
+      0
+    ],
+    "u": [
+      0,
+      1,
+      0
+    ],
+    "e1": [
+      0,
+      0,
+      1
+    ]
+  },
+  "mriFrame": {
+    "mirrorX": false,
+    "J": [
+      -7.395158,
+      -10.319561,
+      -22.514922
+    ],
+    "X": [
+      -0.993759365,
+      0.099216922,
+      -0.050973783
+    ],
+    "Y": [
+      -0.061654094,
+      -0.107741861,
+      0.992265319
+    ],
+    "Z": [
+      0.0929575,
+      0.989215696,
+      0.113186613
+    ]
+  },
+  "portalsMM": {
+    "al": [
+      -25,
+      10.8,
+      51.7
+    ],
+    "am": [
+      24,
+      9.2,
+      51.3
+    ]
+  },
+  "portalRule": {
+    "aboveMM": 10,
+    "alLateralMM": 10,
+    "amMedialMM": 10,
+    "behindMM": 2,
+    "edgeMM": 3
+  },
+  "numbers": {
+    "condyleWidthMM": 90.2,
+    "plateauWidthMM": 82.5,
+    "plateauDepthMM": 53.9,
+    "mriFlexionDeg": -3.2,
+    "femurCoronalDeg": 8.2,
+    "alAmMM": 49,
+    "jointLineMM": {
+      "medial": -0.8,
+      "lateral": 0.8
+    },
+    "shaftLeanDeg": 0
+  },
+  "tris": {
+    "femur": 34020,
+    "femoral_cartilage": 35964,
+    "tibia": 35478,
+    "tibial_cartilage_m": 38394,
+    "tibial_cartilage_l": 43740,
+    "fibula": 43740,
+    "patella": 19224,
+    "patellar_cartilage": 43254,
+    "meniscus_m": 42282,
+    "meniscus_l": 43254,
+    "acl": 9312,
+    "pcl": 9600,
+    "mcl": 21600,
+    "lcl": 9600,
+    "patellar_tendon": 43740,
+    "quadriceps_tendon": 42768
+  },
+  "openEdges": {
+    "femur": 0,
+    "femoral_cartilage": 0,
+    "tibia": 0,
+    "tibial_cartilage_m": 0,
+    "tibial_cartilage_l": 0,
+    "fibula": 0,
+    "patella": 0,
+    "patellar_cartilage": 0,
+    "meniscus_m": 0,
+    "meniscus_l": 0,
+    "acl": 0,
+    "pcl": 0,
+    "mcl": 0,
+    "lcl": 0,
+    "patellar_tendon": 0,
+    "quadriceps_tendon": 0
+  },
+  "glb": {
+    "file": "knee.glb",
+    "bytes": 809192,
+    "parts": [
+      "femur",
+      "femoral_cartilage",
+      "tibia",
+      "tibial_cartilage_m",
+      "tibial_cartilage_l",
+      "fibula",
+      "patella",
+      "patellar_cartilage",
+      "meniscus_m",
+      "meniscus_l",
+      "acl",
+      "pcl",
+      "mcl",
+      "lcl",
+      "patellar_tendon",
+      "quadriceps_tendon"
+    ]
+  },
+  "collision": {
+    "file": "collision.glb",
+    "bytes": 45156,
+    "maxErrMM": 0.15,
+    "errMM": {
+      "femur": 0.15,
+      "femoral_cartilage": 0.15,
+      "tibia": 0.148,
+      "tibial_cartilage_m": 0.149,
+      "tibial_cartilage_l": 0.148,
+      "fibula": 0.148,
+      "patella": 0.149,
+      "patellar_cartilage": 0.149,
+      "meniscus_m": 0.149,
+      "meniscus_l": 0.15
+    },
+    "tris": {
+      "femur": 3434,
+      "femoral_cartilage": 3140,
+      "tibia": 2616,
+      "tibial_cartilage_m": 782,
+      "tibial_cartilage_l": 800,
+      "fibula": 786,
+      "patella": 958,
+      "patellar_cartilage": 676,
+      "meniscus_m": 692,
+      "meniscus_l": 610
+    },
+    "note": "invisible; only for the distance fields"
+  },
+  "sdf": {
+    "file": "knee_sdf.bin",
+    "bytes": 4482907,
+    "fields": [
+      {
+        "key": "femur",
+        "parts": [
+          "femur",
+          "femoral_cartilage"
+        ]
+      },
+      {
+        "key": "tibia",
+        "parts": [
+          "tibia",
+          "tibial_cartilage_m",
+          "tibial_cartilage_l",
+          "fibula"
+        ]
+      },
+      {
+        "key": "patella",
+        "parts": [
+          "patella",
+          "patellar_cartilage"
+        ]
+      },
+      {
+        "key": "menisci",
+        "parts": [
+          "meniscus_m",
+          "meniscus_l"
+        ]
+      }
+    ],
+    "meanErrMM": 0.064,
+    "p99ErrMM": 0.203,
+    "sideRightPct": 100
+  }
+}

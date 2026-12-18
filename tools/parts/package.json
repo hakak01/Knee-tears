@@ -1,0 +1,17 @@
+{
+  "name": "knee-tears-tools",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only scripts (not used by the app). Run once: npm install, npm run build (oks008 STL -> models/knee), commit models/knee.",
+  "scripts": {
+    "build": "node build_oks008.mjs && node motion008.mjs && node soft.mjs && node targets.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "draco3dgltf": "1.5.7",
+    "meshoptimizer": "0.22.0",
+    "three": "0.176.0",
+    "three-mesh-bvh": "0.9.1"
+  }
+}

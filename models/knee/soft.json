@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "date": "2026-12-18",
+  "file": "soft.glb",
+  "bytes": 642436,
+  "triangles": 45244,
+  "cavity": "soft_cavity.bin",
+  "source": "made by tools/parts/soft.mjs around the Open Knee(s) oks008 knee, MRI pose (built on CC BY 4.0 data, see CREDITS.md)",
+  "parts": [
+    {
+      "key": "synovium",
+      "name": "Synovium + fat pad",
+      "color": "#c97a70",
+      "triangles": 40000
+    },
+    {
+      "key": "medial_plica",
+      "name": "Medial plica",
+      "color": "#d99a90",
+      "triangles": 1620
+    },
+    {
+      "key": "lig_mucosum",
+      "name": "Ligamentum mucosum",
+      "color": "#dcaea0",
+      "triangles": 744
+    },
+    {
+      "key": "fronds",
+      "name": "Synovial fronds",
+      "color": "#c46a62",
+      "triangles": 2880
+    }
+  ],
+  "plica": {
+    "rows": 45,
+    "lengthMM": 81.7,
+    "widthMaxMM": 6.7,
+    "minClearFromCondyleMM": -0.4
+  },
+  "mucosum": {
+    "lengthMM": 34.1,
+    "clearFromCruciatesMM": 3.3
+  },
+  "fronds": {
+    "count": 18,
+    "meanLengthMM": 3.8
+  }
+}
