@@ -12,6 +12,7 @@
 //   it bends with the bones (js/softfollow.js: tibia / femur / patella weights), then free tissue caught in bone is pushed
 //   back out. restPoint() = posed point -> as built (soft-tissue cavity field, red-out); followPoint() = a target as built ->
 //   where it is now (tour stops, drill targets: 'femur', 'patella', a part js/knee.js reshapes (menisci, ACL, PCL) or by distance).
+// - knee-tears step 2A: tear (js/tear.js) swaps a meniscus mesh here too (copies[key].geometry); menTouch = menisci with the tear.
 // Code in metres, knee frame (= the "scan frame" of the copied files).
 import * as THREE from 'three';
 import { MeshBVH, computeBoundsTree } from 'three-mesh-bvh';
@@ -169,6 +170,10 @@ export class KneeParts {
   get patInv() { return this.knee.patInv; }
   patSlider() { return new THREE.Matrix4(); }   // no patella sliders here: the true patella
   menDist(x, y, z) { return this.knee.menField(x, y, z); }   // the menisci as slid (js/knee.js)
+  /** knee-tears step 2A: the menisci WITH the tear shown now (js/tear.js: the vacated place is free, the moved torn part is
+   *  solid), for what the probe touches and where it stops (js/contact.js, js/boxmode.js via main.js). menDist stays the
+   *  intact menisci for the knee positions and the scope lens. */
+  menTouch(x, y, z) { return this.tear && this.tear.active ? this.tear.dist(x, y, z) : this.knee.menField(x, y, z); }
 
   /** Distance (m) from knee-frame point p to the nearest cartilage surface (the femoral / patellar ones as posed). */
   cartilageDist(p) {

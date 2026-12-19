@@ -1,7 +1,9 @@
 // knee-tears (copied from Kn33-box v4.6, 18 Dec 2026): knee arthroscopy box simulator for meniscal tears (Meta Quest 3,
 // WebXR passthrough). Knee = Open Knee(s) oks008 (right, male, 40 y, full detail; tools/parts/build_oks008.mjs).
 // knee-tears step 1: haptics ONLY when the probe touches / moves the meniscus (and the calibration 'hold still' buzzes);
-// FPS counter on the scope monitor. Kn33-box history below.
+// FPS counter on the scope monitor. Step 2A: meniscal tears (js/tear.js, Tear page): radial, vertical longitudinal,
+// bucket-handle (undisplaced / displaced), medial or lateral, anterior horn / body / posterior horn; the probe moves the torn
+// parts; buzz when the probe touches or moves a meniscus or a torn part. Kn33-box history below.
 // Kn33-box: knee arthroscopy box trainer (Meta Quest 3, WebXR passthrough). Phase 1: true knee (oks003) + headset
 // skeleton + rod calibration + box calibration + fulcrum lock; the knee sits in the box, portals on AL / AM.
 // Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (left grip grabs it),
@@ -35,10 +37,11 @@ import { Probe } from './probe.js';
 import { ShaftCal } from './shaftcal.js';
 import { Triangulation } from './tri.js';
 import { Tour } from './tour.js';
+import { Tear } from './tear.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.1';   // knee-tears build step 1 (framework from Kn33-box v4.6)
+export const APP_VERSION = '0.2';   // knee-tears build step 2A (meniscal tears: radial, longitudinal, bucket-handle)
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -113,13 +116,19 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
   poseId: () => (kneePose.canPose() ? S.settings.box.pose.id : 'flex90'),   // which hole pair the knee lies on
   portalsNow: () => knee.portalsNow(),          // v4.2: portal points in the pose now (they follow the patellar tendon)
   // contact stop: the knee's surfaces in its own frame (bone + cartilage + patella; menisci; which tissue), or null
-  kneeSDF: () => (contact.notReady() ? null : { toScan: kneeToScan, hard: contact.hardDist, men: (x, y, z) => parts.menDist(x, y, z), tissue: p => contact.tissue(p),
+  // knee-tears step 2A: men = the menisci WITH the tear (a torn part stops the probe where it is now, not where it was)
+  kneeSDF: () => (contact.notReady() ? null : { toScan: kneeToScan, hard: contact.hardDist, men: (x, y, z) => parts.menTouch(x, y, z), tissue: p => contact.tissue(p),
     inJoint: p => parts.inCavity(p), outside: p => parts.outsideJoint(p) }),   // v4.2 "Probe to joint" (js/boxmode.js _passFront)
   frozen: role => (role === 'left' ? probeTrack : rodTrack).frozen,
   pulse: (role, k, ms) => xr.pulse(role, k, ms), changed: () => {} });
 
 // ---------- phase 2: scope, contact, knee positions ----------
 const parts = new KneeParts(knee);              // this knee with the interface the copied files expect
+// knee-tears step 2A: the meniscal tear shown now (Tear page). It replaces a meniscus mesh (room + scope copy), moves the torn
+// part on top of the meniscus slide (knee.menHook), and gives the probe the torn menisci (parts.menTouch).
+const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle past half way: one pulse
+parts.tear = tear;
+knee.menHook = (key, arr) => tear.onSlid(key, arr);
 const scope = new Scope({ renderer, scene, rod });   // camera + light at the rod tip, picture on the OR monitor
 scope.onTouch = () => {};                       // knee-tears: no buzz when the lens is held off bone (meniscus only)
 const noBuzz = () => {};                        // knee-tears: haptics only for probe-on-meniscus (js/contact.js, js/boxmode.js)
@@ -128,6 +137,9 @@ const contact = new Contact({ parts, hardDist: (x, y, z) => scope.hardDist(x, y,
   probe, probeOK: () => probeLive() && !box.probeFront, rod, scopeOK: () => rodMount.visible && !rodTrack.frozen, haptic: (role, k, ms) => xr.pulse(role, k, ms) });   // v4.2: no scuffs on the way in
 // knee-tears: how far the probe presses into the meniscus now (mm, box contact stop), for the 'moves the meniscus' buzz
 contact.menPressMM = () => { const st = box.cur.probe.stop; return st && st.tissue === 'meniscus' ? st.push * 1000 : 0; };
+contact.tearMoveMMs = () => tear.speedMMs;      // knee-tears step 2A: ...and while it moves a torn part
+/** knee-tears step 2A: the REAL probe tip (hand, before the contact stop slides the drawn probe back), knee frame, or null. */
+const realProbeTip = () => (knee.place && probeLive() && !box.probeFront ? probe.pointsWorld().tip.applyMatrix4(kneeToScan).toArray() : null);
 scope.probePoints = () => (probeLive() && S.settings.probe.inScope ? probe.pointsWorld() : null);   // the hook in the picture, pushes tissue
 // phase 3: triangulation drill (probe tip in the picture, 5 targets) and the timed diagnostic tour (9 stops)
 const tri = new Triangulation({ parts, scope, probe, rod, contact, probeOK: probeLive, scopeOK: () => rodMount.visible && !rodTrack.frozen,
@@ -175,7 +187,7 @@ const tipText = () => {
   return d === null ? 'Rod tip: knee not placed yet' : d >= 0 ? `Rod tip to bone / cartilage: ${(d * 1000).toFixed(1)} mm` : `Rod tip INSIDE bone by ${(-d * 1000).toFixed(1)} mm`;
 };
 const menu = createMenu({ S, calib, box, knee, tipText, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
-  probeCal, shaft, tri, tour, parts, swapHands: () => swapHandsNow(),
+  probeCal, shaft, tri, tour, parts, tear, swapHands: () => swapHandsNow(),
   monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
   cycleLook: () => { const L = ['solid', 'see', 'off']; S.settings.kneeLook = L[(L.indexOf(S.settings.kneeLook) + 1) % 3]; S.changed(); } });
@@ -329,6 +341,8 @@ knee.load(status, { size: S.settings.box.kneeSize }).then(man => {
   scope.setKnee({ meshes: [], group: knee.group, model: knee.group });   // follows the drawn knee (box placement, mirror)
   scope.setParts(parts);
   scope.prewarm().catch(err => console.warn('scope prewarm', err));      // compile its shaders before MR
+  const ts = S.settings.tear;                    // knee-tears step 2A: the tear chosen last time
+  if (ts && ts.type !== 'none') tear.select(ts.type, ts.men, ts.loc);
   refreshPage();
   const seeded = S.info.seeded ? ' Calibrations copied from Kn33-box (check them).' : '';   // knee-tears: first start
   knee.sdfPromise.then(s => status(s ? 'Ready. Put on the headset and press Enter MR.' + seeded : 'Knee loaded (distance fields failed: tip distance off).'));
@@ -398,6 +412,7 @@ renderer.setAnimationLoop(time => {
     kneePose.update(t);                          // knee position (femur + patella), animated ~1 s
     knee.apply(box.kneeT(), S.settings.kneeLook); // knee in the box (null until the box is calibrated)
     if (knee.place) kneeToScan.copy(knee.group.matrix).invert();
+    tear.update(dt, realProbeTip());             // knee-tears step 2A: the real probe tip takes / moves / lets go of a torn part
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     scope.redEdge = box.redEdge();               // red edge of the scope picture while pushing
@@ -428,4 +443,4 @@ renderer.setAnimationLoop(time => {
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow };
+  swapHandsNow, tear };

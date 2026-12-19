@@ -127,11 +127,12 @@ export function pulseFor(e) {
 
 /** knee-tears: buzz while the probe stays on the meniscus and moves it (slides along it or presses into it):
  *  [intensity 0..1, ms] for this frame, or null. on = probe parts' { gapMM, tissue, slideMMs }; press = how far the hook is
- *  pressed into the meniscus (mm, from the box contact stop, 0 if none). */
-export const MEN_BUZZ = { slideMMs: 5, everyS: 0.08 };
-export function meniscusBuzz(on, touchMM, press = 0) {
+ *  pressed into the meniscus (mm, from the box contact stop, 0 if none). step 2A: moveMMs = how fast the probe moves a torn
+ *  part it holds (js/tear.js; the probe may be a little off the drawn surface then, so it counts on its own). */
+export const MEN_BUZZ = { slideMMs: 5, everyS: 0.08, moveMMs: 4 };
+export function meniscusBuzz(on, touchMM, press = 0, moveMMs = 0) {
   if (!on) return null;
-  let best = null;
+  let best = moveMMs > MEN_BUZZ.moveMMs ? [Math.min(0.6, 0.25 + moveMMs / 200), 30] : null;
   for (const k of Object.keys(on)) {
     const x = on[k];
     if (!x || x.tissue !== 'meniscus' || !(x.gapMM < touchMM)) continue;

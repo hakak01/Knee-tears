@@ -23,3 +23,10 @@ export async function readKnee() {
   const sdf = parseSDF(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   return { man, parts, sdf };
 }
+
+/** knee-tears step 2A: one torn meniscus file (models/knee/tears/<id>.glb): { pos, uv (w, a/100 mm), idx }. */
+export async function readTear(file) {
+  const io = new NodeIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule() });
+  const doc = await io.read(path.join(DIR, file)), prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  return { pos: new Float32Array(prim.getAttribute('POSITION').getArray()), uv: new Float32Array(prim.getAttribute('TEXCOORD_0').getArray()), idx: new Uint32Array(prim.getIndices().getArray()) };
+}

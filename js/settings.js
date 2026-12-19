@@ -159,6 +159,9 @@ export function defaults() {
     // phase 2 (js/acl.js): aclId = the ACL case (js/aclmath.js ACL_CASES, 'intact' = normal); both can be on together.
     // showName = the case name on the OR monitor (off = find it yourself); buzz = probe buzz when it takes / loses a torn piece
     disease: { caseId: 'none', aclId: 'intact', showName: true, buzz: true },
+    // knee-tears step 2A (js/tear.js, Tear page): the meniscal tear shown. type 'none' | 'radial' | 'long' | 'bucket' |
+    // 'bucketD' (bucket-handle displaced into the notch); men 'm' (medial) | 'l' (lateral); loc 'ant' | 'body' | 'post'
+    tear: { type: 'none', men: 'm', loc: 'post' },
     // BOX MODE (js/boxmode.js, SPEC "Box mode"): on = portal box trainer instead of the Sawbones knee (default off).
     // cal = touched hole centres in the room (m) + front inward direction; results = re-touch checks, last 20.
     // method: 'swing' (v21.0, rod through the hole + swing the handle) or 'touch' (tip on the hole centre)
@@ -249,6 +252,10 @@ function notOwnAnchor(d) {
 function fixOld() {
   if (!['true', 'man'].includes(settings.box.kneeSize)) settings.box.kneeSize = 'true';
   settings.box.side = 'right';                   // knee-tears: oks008 is a RIGHT knee, no mirroring (SPEC.md), even if Kn33-box said left
+  const t = settings.tear;                       // knee-tears step 2A: an unknown tear choice -> no tear
+  if (!['none', 'radial', 'long', 'bucket', 'bucketD'].includes(t.type)) t.type = 'none';
+  if (!['m', 'l'].includes(t.men)) t.men = 'm';
+  if (!['ant', 'body', 'post'].includes(t.loc)) t.loc = 'post';
   const c = settings.box.cal;
   if (c.has && !c.lowCal) {
     c.has = false; c.relHas = false;              // anchorId kept: the next calibration deletes that old Quest anchor

@@ -17,7 +17,7 @@
 - CREDITS.md, credit line on the in-VR Knee page and on the web page.
 - Right knee only: the Left/Right button is locked (SPEC: no mirroring), also when old Kn33-box settings said left.
 - Settings: own key; first start copies Kn33-box calibrations (rod, probe, box); never deletes Kn33-box's Quest anchor.
-- All tests pass: 10 Node tests, 6 browser (Quest emulator) tests.
+- All tests pass: 10 Node tests, 6 browser (Quest emulator) tests (step 1).
 
 ### Step 1b (18 Dec 2026): lighter parts for frame rate (owner OK; Quest FPS was 50–60)
 - `build_oks008.mjs` step 5b: lighter SHOWN copies (≤ 0.05 mm from the real surface) of the fibula (43,740 -> 2,634
@@ -31,11 +31,32 @@
   and patellar tendon (43,740 -> 3,484): outside the capsule, never seen by the scope. Knee now 356,172 triangles (−31 %),
   knee.glb 0.59 MB. Ligamentum mucosum 34.1 -> 34.4 mm (fat pad follows the tendon). All tests pass. PR to main opened.
 
+### Step 2A (19 Dec 2026): tear system + radial, vertical longitudinal, bucket-handle (SPEC section A, first 3 tears)
+- Build (`tools/parts/tears.mjs` + `tearcut.mjs`, new dev package `cdt2d`; part of `npm run build`): 18 pre-cut meshes
+  (3 types × medial / lateral × anterior horn / body / posterior horn) in `models/knee/tears/<type>-<m|l>-<ant|body|post>.glb`
+  (1.6 MB in all) + `models/knee/tears.json` (cut numbers). Each is the FULL-detail meniscus (42–43k triangles) slit along a
+  vertical cut surface (closed surface, both torn faces filled), torn faces and edges frayed (radial: blocky fibre ends;
+  longitudinal / bucket: ridges along the fibres). Per vertex (in the mesh's TEXCOORD_0): how much it moves + its place along the tear.
+  - Radial: from the free edge through 60 % of the width; each lip opens on its own (elastic wedge, 2.6 mm gap per lip).
+  - Vertical longitudinal: 18 mm long at 78 % of the width (peripheral); the inner part lifts 22° and slides 3 mm inward.
+  - Bucket-handle: long tear (both horns to body) at 66 % of the width; displaced = the handle rolls 60° and follows a path
+    through the intercondylar notch beside the cruciates (each 1 mm section moves as a block, ends attached).
+- Runtime: `js/tear.js` (load / show / reset, probe drag, femur push-out of the handle), `js/tearmath.js` (maths, Node-tested).
+  The torn mesh replaces the meniscus in the room knee and the scope copy (`knee.setMeniscus`), still slides with flexion
+  (`knee.menHook`). Probe touch / stop use the torn shape (`parts.menTouch`): the gap is free, the moved part is solid.
+  Probe tip touches a torn part -> it is held and follows the tip; tip > 3 mm away -> let go. Radial / longitudinal spring
+  back; bucket-handle settles in place or in the notch (whichever is nearer; a pulse when it passes half way).
+- Haptics: buzz only for the probe on meniscus or a torn part; also while a held torn part moves (> 4 mm/s).
+- Menu: new Tear tab (after Knee): type (No tear / Radial / Longitudinal / Bucket-handle in place / displaced), Medial /
+  Lateral, Anterior horn / Body / Posterior horn, Reset tear, No tear, live status line. Choice saved (`settings.tear`).
+- Tests: new `tests/tear.test.mjs` (169 checks) and `tests/v2a.test.cjs` (browser: Tear page, radial drag, bucket pull,
+  reset, no tear). All 11 Node + 7 browser tests pass. Calibration, box holes, knee positions, scope code untouched.
+
 ## Next
-- Owner: test step 1 on the Quest (calibration, 3 positions, probe-on-meniscus buzz, FPS ≥ 72).
-- Owner: merge the PR, then check FPS on the Quest with the scope IN the joint (compare Kn33-box the same way). If still < 72, ideas (ASK first): Knee look HIDDEN in MR (the
-  see-through knee is drawn for both eyes as well as in the scope), lower scope picture size, or more lightening.
-- Step 2 (only after the owner says go): tear system + common tears (SPEC section A).
+- Owner: test step 2A on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while probing.
+- Step 2B (only after the owner says go): flap, horizontal cleavage, complex / degenerative tears (rest of SPEC section A).
+- Owner (from step 1): check FPS with the scope IN the joint. If < 72, ideas (ASK first): Knee look HIDDEN in MR, smaller
+  scope picture, more lightening.
 
 ## Known problems / notes
 - Motion is oks003's robot data fitted to oks008 (no oks008 motion data): fine for positions, not exact for oks008.
@@ -46,3 +67,9 @@
 - Drill test (v43) is timing-sensitive in the emulator; two drill targets were moved so the probe hook reaches them.
 - The left-knee code is still in js/ (copied, unused); the tests still exercise it directly.
 - Quest anchor is shared per site (hakak01.github.io) with Kn33-box: knee-tears uses it but only deletes its own.
+- Tears: the displaced bucket-handle folds over itself a little where it turns at its ends (1–3 % of its surface; looks like
+  crumpled tissue). At the MRI pose the displaced handle sits 1–2.4 mm into the femoral condyle; the app pushes it out
+  along the femur each time the knee moves. Transit (half way) looks stretched near the ends: it is only seen while pulling.
+- Tears: the probe touch near a moved torn part costs more (~12 µs per check in Node, ~50 µs desktop Chrome; the box stop
+  asks ~50× per frame): check FPS on the Quest while probing a displaced handle.
+- Tears are pre-made for the true knee size and scaled with "average man" size (×0.95) at load (fine: all scaled alike).
