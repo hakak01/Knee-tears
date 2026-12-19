@@ -17,7 +17,8 @@ clone it next to this repo and search only what you need). Changes for knee-tear
   owner OK 18–19 Dec 2026),
   collision.glb (simplified invisible copies), knee_sdf.bin (distance fields from the collision copies), manifest.json
   (frame, portals, numbers), motion.json (flexion table), soft.glb / soft.json / soft_cavity.bin (soft tissue),
-  tears/*.glb (36 pre-cut menisci: 18 step 2A + 18 step 2B) + tears.json.
+  tears/*.glb (36 pre-cut menisci: 18 step 2A + 18 step 2B) + tears.json, skin.glb + skin.json (repair R2: made-up skin, no Draco).
+- `docs/box_template.pdf` + `.json` = the smaller box (repair R2), made by `node tools/template/box.mjs` (needs tools/parts npm install).
 - `assets/oks008/stl/` = the 16 source STLs (CC BY 4.0). `tools/motion/oks003_motion.json` = Kn33-box motion (source).
 
 ## Build (dev only, ~5 min): `cd tools/parts && npm install && npm run build`
@@ -27,7 +28,9 @@ clone it next to this repo and search only what you need). Changes for knee-tear
    (radial / long / bucket / flap / horiz / complex × m / l × ant / body / post; sizes in the RADIAL / LONG / BUCKET
    (tears.mjs) and FLAP / HORIZ / COMPLEX (tears2b.mjs) constants; `node tears.mjs flap` = one type only, updates just its
    tears.json entries; `node tears.mjs plan <out.svg>` draws the 2A cut lines). 5. `targets.mjs`: prints tour stops / drill targets (copy into
-   js/tourmath.js STOPS, js/trimath.js DRILL by hand when the knee changes).
+   js/tourmath.js STOPS, js/trimath.js DRILL by hand when the knee changes). `skin.mjs` (repair R2, ~30 s): skin.glb (envelope
+   round all parts, weights by heat spread between fixed zones, AL / AM stab incisions, cut ends; constants in `SK`).
+   Not in the build: `node ../template/box.mjs` (`npm run box`) = box template from the knee placement (tools/template/boxfit.mjs).
 
 ## Knee frame (metres in the app, mm in tools)
 Origin = middle of the two tibial plateau centres; +x medial, +y up the tibial shaft, +z front. oks008 MRI frame:
@@ -64,9 +67,15 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   taken only from inside the split: `m.takeOK`; `tear.js _femurCap` stops it 1 mm into the femur), complex (`t.complex`:
   4 radial-like clefts, 2 dofs each, + worn edge: `unwear`). 2B weights |w| < 0.001 snapped to 0 at load (Draco); 2A not.
 
+- Repair R2 (skin, new code marked "repair"): `js/skin.js` (Skin: load, setPose(F, P, dist, portals) = js/skinmath.js
+  skinPose (dual-quaternion, weights tibia / femur / patella) + pinPortals (incisions stay on knee.portalsNow) + once arrived
+  pushOut 3 mm off bones + menisci, spreadPush, pushOut; apply(knee) follows the knee group, returns true when the knee inside
+  must be hidden (`knee.hideInside`); setLook from `settings.skin {look shown|see|hidden, prep, tone}`; drape mesh; hit(a, b)
+  = segHit for the repair skin exit). Layer 0 only (never the scope). kneeparts.setPose calls skin.setPose. Knee page: Skin /
+  Prep + drape / Tone buttons. `tests/skin.test.mjs`, `tests/vr2.test.cjs`. Smaller box 174 × 171 × 108 mm (docs/).
 - Repair R1 (shared engine; new code marked "repair" in comments): `js/repairmath.js` (Node-tested maths: `analysePass` = needle
   path (knee frame) -> entry / exit, surface upper / lower / edge, crosses the tear, bites each side (mm), angle to the tear,
-  capsule exit (soft_cavity wall + 2 mm, approximate), skin null until R2; `makeStitch` vertical / horizontal / oblique;
+  capsule exit (soft_cavity wall + 2 mm, approximate), skin exit (R2: env.skinHit, straight on up to 150 mm); `makeStitch` vertical / horizontal / oblique;
   `spacingOf` (aim 3-5 mm); `holdFn` (tied stitch holds ±2.5 mm along the tear + 0.5 mm fade); `needleBuzz`; `debugPasses`;
   `loopPath`), `js/repair.js` (Repair class: addPass, makeStitch, tie, removeLast, clear, debug(), needleBuzz(tip, dt) for R4 /
   R5; sutures = blue tubes, children of the meniscus mesh (room) and its scope copy (SCOPE_LAYER), each point tied to the
@@ -76,10 +85,10 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   Remove last stitch, Reset tear. Repairable: long, bucket (only reduced), radial.
 
 ## Tests (run from repo root)
-- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair>.test.mjs` (tear + repair need tools/parts npm install);
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin>.test.mjs` (tear, repair, skin need tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

@@ -34,6 +34,7 @@ export const REPAIR = {
   gapMM: 3,             // a needle may cross an open tear gap this wide and still "cross the tear"
   cutMM: 1,             // the crossing must be this close to the torn faces (not across the end of the fragment)
   reduced: 0.02,        // bucket-handle: passes count only with its state below this (in place)
+  skinReachMM: 150,     // repair R2: the needle line is followed this far past the path's end to find the skin exit
 };
 export const REPAIRABLE = { long: 1, bucket: 1, radial: 1 };   // tear model types this version repairs
 export const SIDE_NAME = { move: 'inner part', rim: 'rim', plus: 'front lip', minus: 'back lip' };
@@ -59,10 +60,12 @@ const surfOf = (m, nrmv) => { const k = dot(nrmv, m.n); return k > REPAIR.surfDo
 
 /**
  * One needle pass. env = { m (tear model), state (tear state now), men (rest point -> intact menisci field), shiftZ (m),
- * cavity (knee point -> joint cavity distance m, or null), skin (knee point -> m, or null: from R2) }. path = knee-frame points.
+ * cavity (knee point -> joint cavity distance m, or null), skinHit ((a, b) knee segment -> { t, p } first skin crossing, or null:
+ * repair R2, js/skin.js hit) }. path = knee-frame points.
  * Returns { ok, why, entry, exit ({ k: knee point, r: rest point, surface }), surface (on the joint side), a (along-tear place
  * of the joint-side bite), joint (the joint-side bite { k, r }), cross (null or { r, k, a, angleDeg, bites: [{ side, mm }, …] }),
- * crosses, inMM (length inside the meniscus), capsule (knee point or null), capsuleMM (from the meniscus exit), skin, track
+ * crosses, inMM (length inside the meniscus), capsule (knee point or null), capsuleMM (from the meniscus exit), skin (knee point
+ * or null: R2), skinMM (along the needle from the meniscus), track
  * (rest points inside the meniscus, joint-side bite first, every 0.5 mm) }.
  */
 export function analysePass(env, path) {
@@ -163,8 +166,28 @@ export function analysePass(env, path) {
       capsuleMM = Math.abs(A.t + (B.t - A.t) * (a + b) / 2 - (dir > 0 ? exit.t : entry.t)) * 1000;
     }
   }
+  // repair R2: skin exit = where the needle line crosses the skin (env.skinHit(a, b) -> { t, p } or null; js/skin.js hit):
+  // after the meniscus along the rest of the path, then straight on (REPAIR.skinReachMM) in its last direction; else (a
+  // needle from outside) the crossing before the meniscus nearest to it. skinMM = along the needle from the meniscus.
+  let skin = null, skinMM = null;
+  if (env.skinHit) {
+    const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + len(sub(path[i], path[i - 1])));
+    const last = path[path.length - 1], dirEnd = nrm(sub(last, path[path.length - 2]));
+    const walk = pts => {
+      let run = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const h = env.skinHit(pts[i], pts[i + 1]), L = len(sub(pts[i + 1], pts[i]));
+        if (h) return { p: h.p, mm: (run + L * h.t) * 1000 };
+        run += L;
+      }
+      return null;
+    };
+    let h = walk([exit.k, ...path.filter((_, i) => cum[i] > exit.t), add(last, mul(dirEnd, REPAIR.skinReachMM * 0.001))]);
+    if (!h) h = walk([entry.k, ...path.filter((_, i) => cum[i] < entry.t).reverse()]);
+    if (h) { skin = h.p; skinMM = h.mm; }
+  }
   return { ok: true, why: '', entry, exit, joint, surface: jointSurf, a: tearLocal(m, joint.r).a, cross, crosses: !!cross, inMM,
-    capsule, capsuleMM, skin: null, track: tr, knee: tr.map(knee) };
+    capsule, capsuleMM, skin, skinMM, track: tr, knee: tr.map(knee) };
 }
 
 /** A stitch from two passes. Holds the tear (when tied) only if both cross it; lo..hi = where it crosses (along the tear). */

@@ -125,10 +125,53 @@
   room + scope, hold vs probe drag at 4 and 8 mm, remove / reset / new tear, bucket displaced vs in place, radial pass, buzz).
   All 12 Node + 10 browser tests pass. Calibration, holes, knee positions, scope code, tear meshes untouched.
 
+### Repair R2 (19 Dec 2026): skin + the smaller box (SPEC "R2 Skin and the smaller box")
+- Skin source: option 2 (made-up envelope). The oks008 MRI could not be checked from here (simtk.org blocked in this
+  session); see Next. `tools/parts/skin.mjs` (part of `npm run build`, ~30 s) -> `models/knee/skin.glb` (51,904 triangles,
+  27,122 points, 0.96 MB, no Draco) + `skin.json`. A smooth surface round the bones, cartilage, menisci, ligaments, patellar
+  and quadriceps tendons (thin layer: patella 5 mm, tibial tubercle / shin ~2.6 mm, sides 6–8 mm; male 40 y, BMI 20), with a
+  made-up smooth back of the knee; y −74 to +116 mm, flat cut ends showing skin edge, fat, muscle and a bone ring (cortex +
+  marrow; femur on top, tibia below). Patella, patellar tendon, tibial tubercle and joint lines show through. Smallest gap
+  part -> skin (MRI pose) 2.6 mm (tibia); all 16 parts inside. Stab incisions (5 mm, vertical, red wound edges) exactly on
+  the AL and AM portals (the skin is dimpled in 5 / 2 mm there).
+- Bends with the knee (`js/skin.js`, `js/skinmath.js`): each skin point follows tibia / femur / patella by a smooth
+  "heat spread" of weights (leg end = tibia, thigh end = femur, skin over the kneecap = patella, incisions = the patellar
+  tendon there) and dual-quaternion blending; once the knee has arrived, points closer than 3 mm to a bone or meniscus are
+  pushed out and each push is spread to the skin round it (a bulge, not a spike); the incisions are pinned onto the portals
+  as the app moves them (`knee.portalsNow`), so they stay on the box holes. Nothing pokes through in any of the 5 positions
+  (smallest gap: 90° 1.0 mm, figure-of-4 0.1 mm (MCL, which sags outward in the model), others 2.6 mm). Incisions within
+  0.2 mm of the portals.
+- Look (Knee page): Knee solid / see-thru / hidden (as before) + Skin shown / see-thru / hidden + Prep + drape ON/off +
+  Tone light / medium / dark. Skin shown = the knee inside is not drawn (fewer triangles; in MR you see a knee over the real
+  box). Prep + drape: iodine-stained, wet-looking skin, blue drapes over the thigh and leg ends. Room view only: the scope
+  picture is pixel-identical with the skin shown or hidden (browser test). Saved in `settings.skin`.
+- Repair engine: a pass now gets its skin exit (`analysePass` env.skinHit = `skin.hit`, first crossing along the needle,
+  up to 150 mm past the path): e.g. inside-out through the medial body tear: capsule 7 mm, skin 16 mm past the meniscus.
+- Smaller box: `tools/template/boxfit.mjs` places the knee in all 5 positions exactly as the app does and finds every
+  cavity point a tip can reach (straight line from the AL or AM portal clear of bone, cartilage and menisci, inside the box).
+  `tools/template/box.mjs` -> `docs/box_template.pdf` (7 A4 pages, 1:1: instructions, front wall with AL / AM / LOW, back,
+  left, right, floor, optional lid; glue tabs, fold lines, 50 mm check ruler on every page) + `docs/box_template.json`.
+  INSIDE SIZE 174 wide × 171 high × 108 deep mm (guess was 140 × 150 × 120). AL 84 mm from the left wall and 81 mm below the
+  top; AM 49 mm right of AL (41 mm from the right wall); LOW 49 mm below AL (41 mm above the floor). Walls set by: left =
+  figure-of-4 (the pouch swings left), right = extension, top = 90° (pouch on top of the femur), floor + back = PM horn.
+  Closest reachable point to a wall 10.1 mm. The skin (90°, extension) sits inside the side walls. Hole size: not in the
+  code; cut the same size as the present box (template: centre cross + 6/8/10/12 mm guide circles). No code change for the
+  box: calibrate it once (Box page).
+- Tests: new `tests/skin.test.mjs` (file, closed surface, all parts inside, skin maths, 5 positions: nothing pokes through,
+  incisions on the portals, stretch; repair skin exit; the box: ≥ 10 mm everywhere) and browser `tests/vr2.test.cjs` (Knee
+  page fit, room view only, knee inside hidden, scope picture identical, 5 positions, looks, repair skin exit, kept after
+  reload). `tools/parts/kneeglb.mjs` + readSkin, surfaceGap. Calibration, holes, knee positions, scope code, tears untouched.
+  `tests/v2b.test.cjs` now waits 800 ms before its reload (settings save 300 ms after a change; it reloaded too early).
+  All 13 Node tests and all 11 browser tests pass (19 Dec 2026).
+
 ## Next
-- Owner: test R1 on the Quest (see "How to test" in the session reply): debug stitches on a longitudinal tear and a
-  bucket-handle, both spacings, pull with the probe, sutures in the scope picture, FPS.
-- R2 (only after the owner says go): skin + smaller box (1:1 template). Then R3-R6, one per session, before step 3.
+- Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
+  incisions on the holes, FPS with the skin shown. Judge the skin's length (cut ends) and the look at 90° (crease behind).
+- Owner: print docs/box_template.pdf (100 %), build the smaller box, recalibrate (Box page). Tell me the hole size you cut.
+- oks008 MRI skin (SPEC R2 option 1): simtk.org is blocked in this session. If the owner wants it: download the oks008 MRI
+  from the Open Knee(s) project on simtk.org (oks008 "MRI" image files) and upload them; then rebuild the skin from it.
+- R3 (only after the owner says go): posterior incisions + danger structures. Then R4-R6, one per session, before step 3.
+- Owner: test R1 on the Quest (if not done): debug stitches, both spacings, pull with the probe, sutures in the scope picture.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
 - Owner: test steps 2A + 2B on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while
@@ -160,6 +203,14 @@
 - Horizontal: with the split closed its torn faces lie inside the meniscus (the touch sees solid there except at the mouth,
   where the probe can enter). The leaf stop only checks ~16 points along the leaf (its highest when lifted).
 - `node tears.mjs plan` still draws only the 2A cut lines.
+- Repair R2: the skin is MADE UP (no MRI skin): a smooth envelope + thin layer, smooth made-up back of the knee. At 90° /
+  figure-of-4 the skin above the kneecap stretches ×4–5 (a few tiny triangles over the fibular head ×7) and the back of the
+  knee creases (folds over itself a little, like a real crease). The MCL comes to 0.1 mm under the skin in figure-of-4 (the
+  model's slack MCL sags outward; the skin is pushed off bones + menisci only). The thigh skin passes through the back wall
+  of the small box at 90° and the leg out of the front in extension (drawn only; nothing real there).
+- Repair R2: when the knee arrives in a position the skin is pushed off the bones once (~60 ms in Node; maybe ~150 ms on the
+  Quest: a short hitch). While it moves only the bend is computed. Check FPS on the Quest.
+- Repair R2: skin exit = the needle's straight line (R4 / R5 needles are curved / flexible: they will give the path).
 - Repair R1: the capsule exit uses the soft-tissue joint cavity (js/soft.js), whose wall sits 4–8 mm beyond the meniscus rim
   in this model (not a real capsule): capsule-exit distances are approximate (R3 danger-structure distances depend on it).
 - Repair R1: no needle yet (R4 / R5), so warnings are on the Repair page only (scope-picture warnings come with the needles);

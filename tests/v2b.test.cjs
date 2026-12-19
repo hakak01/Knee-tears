@@ -148,6 +148,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(r4.saved.type === 'complex' && r4.saved.men === 'm' && r4.saved.loc === 'body', `choice saved (${JSON.stringify(r4.saved)})`);
 
   // ---- 5. the choice comes back after a reload (settings accept the new types)
+  await new Promise(r => setTimeout(r, 800));   // settings are saved 300 ms after a change (repair R2: a little later)
   await page.reload();
   await boot();
   await page.waitForFunction(() => __app.tear.active, null, { timeout: 30000 });

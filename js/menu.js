@@ -4,6 +4,8 @@
 // knee-tears PM horn: Position page has 5 position buttons and a row for the PM horn position (flexion, turn-out, pie-crust).
 // knee-tears repair R1: + a Repair page after Tear (js/repair.js): stitches of the active tear, debug stitches, Tie, Remove
 // last stitch, warnings. 10 tabs now (narrower).
+// knee-tears repair R2: Knee page: Knee look / Skin (shown, see-through, hidden) / Prepped + draped buttons, skin tone, skin
+// note; the page's rows moved up to make room.
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -19,13 +21,14 @@ import { KS, SIZES, sizeWord } from './kneescale.js';
 import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
 import { DEBUG_MM } from './repair.js';
 import { REPAIR } from './repairmath.js';
+import { SKIN_LOOKS, SKIN_LOOK_NAME, TONE_NAME } from './skin.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
 const B = (x, y, w, h, label, onPress, o = {}) => ({ type: 'button', x, y, w, h, label, onPress, size: 22, ...o });
 
 /** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorHere(), monitorText(),
- *  applyScope(), probeCal, shaft, tri, tour, parts, tear, repair } */
+ *  applyScope(), probeCal, shaft, tri, tour, parts, tear, repair, skin } */
 const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];   // next value of a button's list
 export function createMenu(a) {
   const { S, calib, box } = a;
@@ -81,31 +84,37 @@ export function createMenu(a) {
   const n = () => (a.knee.man ? a.knee.man.numbers : null);
   const knee = [
     T(20, 84, 560, 40, 'Knee: Open Knee(s) oks008', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 126, 560, 30, 'Right knee, male, 40 y. True shape (MRI), full detail.', { size: 21 }),
+    T(20, 126, 560, 30, 'RIGHT knee only (no mirroring), male, 40 y. True shape (MRI).', { size: 21 }),   // knee-tears: was a Left/Right button
     // knee-tears: one-line credit (CC BY 4.0 asks for it; CREDITS.md has the full text)
     T(20, 160, 560, 30, 'Credit: Open Knee(s) Development Team · doi:10.18735/b0zv-n395 · CC BY 4.0', { size: 17, color: '#8fb0b8' }),
-    T(20, 196, 275, 60, 'Side: Right knee only', { size: 24 }),   // knee-tears: no mirroring (SPEC.md); was a Left/Right button
-    B(305, 196, 275, 60, () => `Look: ${{ solid: 'SOLID', see: 'SEE-THROUGH', off: 'HIDDEN' }[S.settings.kneeLook] || 'SOLID'}`, () => a.cycleLook(), { size: 24 }),
+    // knee-tears repair R2: the knee inside (bones…) / the skin over it / prepped + draped
+    B(20, 196, 180, 56, () => `Knee ${{ solid: 'solid', see: 'see-thru', off: 'hidden' }[S.settings.kneeLook] || 'solid'}`, () => a.cycleLook(), { size: 20 }),
+    B(210, 196, 180, 56, () => `Skin ${SKIN_LOOK_NAME[S.settings.skin.look]}`, () => { const k = S.settings.skin; k.look = next(SKIN_LOOKS, k.look); S.changed(); }, { size: 20 }),
+    B(400, 196, 180, 56, () => `Prep + drape ${S.settings.skin.prep ? 'ON' : 'off'}`, () => { S.settings.skin.prep = !S.settings.skin.prep; S.changed(); }, { size: 19 }),
     // v4.3 knee size (js/kneescale.js): knee-tears: true (oks008) <-> average man (×0.95); loaded at the next page load (Exit MR)
-    B(20, 264, 560, 56, () => {
+    B(20, 260, 560, 50, () => {
       const m = S.settings.box.kneeSize, w = sizeWord(m);
       return m === KS.mode ? `Knee size: ${w} · AL–AM ${KS.alAmMM.toFixed(0)} mm (×${KS.s.toFixed(2)})` : `Knee size: ${w} (Exit MR to load it)`;
     }, () => { const b = S.settings.box; b.kneeSize = SIZES[(SIZES.indexOf(b.kneeSize) + 1) % SIZES.length]; S.changed(); }, { size: 22 }),
-    T(20, 328, 560, 176, () => {
+    T(20, 318, 560, 150, () => {
       const m = n(), p = a.knee.portalsNow() || a.knee.portalsMM(), k = KS.s, r = x => (x * k).toFixed(0), j = v => v.map(x => x.toFixed(0)).join(' / ');
       if (!m) return 'Loading the knee…';
       return `Drawn: condyle width ${r(m.condyleWidthMM)} mm, plateau ${r(m.plateauWidthMM)} × ${r(m.plateauDepthMM)} mm (true ${m.condyleWidthMM} mm, ${m.plateauWidthMM} × ${m.plateauDepthMM} mm)\n` +
         `AL–AM portals ${r(m.alAmMM)} mm apart (cut the box holes this far apart)\n` +
         `Portals now (follow the tendon): AL ${j(p.al)} · AM ${j(p.am)} mm (medial / up / front)`;
-    }, { size: 20, wrap: true, lineHeight: 27 }),
-    T(20, 510, 560, 110, () => bv().knee, { size: 21, wrap: true, color: () => (bv().kneeWarn ? COLORS.bad : COLORS.good) }),
-    T(20, 630, 560, 30, () => a.tipText(), { size: 22, color: COLORS.info }),
+    }, { size: 19, wrap: true, lineHeight: 25 }),
+    T(20, 470, 560, 96, () => bv().knee, { size: 19, wrap: true, color: () => (bv().kneeWarn ? COLORS.bad : COLORS.good) }),
+    T(20, 570, 560, 30, () => a.tipText(), { size: 20, color: COLORS.info }),
+    // knee-tears repair R2: skin tone + note (the skin is made up: no MRI skin here; room view only)
+    T(20, 606, 370, 56, () => { const i = a.skin && a.skin.info; return !i ? 'Skin not loaded.' :
+      `Skin: made-up (no MRI), ≥ ${i.smallestGapMM} mm over the knee; stab incisions at AL + AM. Room view only.`; }, { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 19 }),
+    B(400, 606, 180, 52, () => `Tone: ${TONE_NAME[S.settings.skin.tone] || 'medium'}`, () => { const k = S.settings.skin; k.tone = (k.tone + 1) % 3; S.changed(); }, { size: 20 }),
     // phase 3: soft tissue (scope picture only): synovium + pouch + fat pad, medial plica, ligamentum mucosum, fronds
-    T(20, 674, 560, 30, 'Soft tissue (scope picture)', { size: 22, weight: 700, color: '#ffffff' }),
-    B(20, 710, 180, 52, () => `Soft tissue: ${S.settings.soft.on ? 'ON' : 'off'}`, () => { S.settings.soft.on = !S.settings.soft.on; S.changed(); }),
-    B(210, 710, 180, 52, () => `Push ${S.settings.soft.pushMM} mm`, () => { S.settings.soft.pushMM = next([2, 3, 4], S.settings.soft.pushMM); S.changed(); }),
-    B(400, 710, 180, 52, () => `Spring ${S.settings.soft.springS} s`, () => { S.settings.soft.springS = next([0.3, 0.6, 1.2], S.settings.soft.springS); S.changed(); }),
-    T(20, 770, 560, 100, () => { const i = a.parts.soft.info; return !i ? 'Soft tissue not loaded.' :
+    T(20, 668, 560, 30, 'Soft tissue (scope picture)', { size: 22, weight: 700, color: '#ffffff' }),
+    B(20, 704, 180, 52, () => `Soft tissue: ${S.settings.soft.on ? 'ON' : 'off'}`, () => { S.settings.soft.on = !S.settings.soft.on; S.changed(); }),
+    B(210, 704, 180, 52, () => `Push ${S.settings.soft.pushMM} mm`, () => { S.settings.soft.pushMM = next([2, 3, 4], S.settings.soft.pushMM); S.changed(); }),
+    B(400, 704, 180, 52, () => `Spring ${S.settings.soft.springS} s`, () => { S.settings.soft.springS = next([0.3, 0.6, 1.2], S.settings.soft.springS); S.changed(); }),
+    T(20, 764, 560, 100, () => { const i = a.parts.soft.info; return !i ? 'Soft tissue not loaded.' :
       `The scope pushes tissue ${S.settings.soft.pushMM} mm aside; it springs back. Lens in tissue = pink (fat pad: yellow) picture. ` +
       `Plica ${i.plica.lengthMM} mm long · ${i.parts.length} parts, ${(i.triangles / 1000).toFixed(0)}k triangles.`; }, { size: 19, wrap: true, color: '#8fb0b8' }),
   ];

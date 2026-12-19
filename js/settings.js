@@ -163,6 +163,10 @@ export function defaults() {
     // 'bucketD' (bucket-handle displaced into the notch) | step 2B: 'flap' | 'horiz' (horizontal cleavage) | 'complex';
     // men 'm' (medial) | 'l' (lateral); loc 'ant' | 'body' | 'post'
     tear: { type: 'none', men: 'm', loc: 'post' },
+    // knee-tears repair R2 (js/skin.js, Knee page): skin over the knee in the room view (never in the scope picture).
+    // look 'shown' (the knee inside is not drawn) | 'see' (see-through) | 'hidden'; prep = prepped (iodine) and draped;
+    // tone = skin colour 0 light, 1 medium, 2 dark
+    skin: { look: 'shown', prep: false, tone: 1 },
     // BOX MODE (js/boxmode.js, SPEC "Box mode"): on = portal box trainer instead of the Sawbones knee (default off).
     // cal = touched hole centres in the room (m) + front inward direction; results = re-touch checks, last 20.
     // method: 'swing' (v21.0, rod through the hole + swing the handle) or 'touch' (tip on the hole centre)
@@ -257,6 +261,9 @@ function fixOld() {
   const t = settings.tear;                       // knee-tears step 2A: an unknown tear choice -> no tear
   if (!['none', 'radial', 'long', 'bucket', 'bucketD', 'flap', 'horiz', 'complex'].includes(t.type)) t.type = 'none';   // + step 2B types
   if (!['m', 'l'].includes(t.men)) t.men = 'm';
+  const sk = settings.skin;                       // knee-tears repair R2
+  if (!['shown', 'see', 'hidden'].includes(sk.look)) sk.look = 'shown';
+  if (![0, 1, 2].includes(sk.tone)) sk.tone = 1;
   if (!['ant', 'body', 'post'].includes(t.loc)) t.loc = 'post';
   const c = settings.box.cal;
   if (c.has && !c.lowCal) {

@@ -12,7 +12,9 @@
   at full detail (515,970 triangles). Added: simplified invisible copies for the bone / meniscus checks (collision.glb),
   signed distance fields (knee_sdf.bin), portal points and numbers (manifest.json), soft tissue built around these surfaces
   (soft.glb, soft.json, soft_cavity.bin, tools/parts/soft.mjs: synovium, fat pad, plica, ligamentum mucosum are modelled
-  shapes, not scanned).
+  shapes, not scanned). knee-tears repair R2: a skin built round these surfaces (skin.glb, skin.json,
+  tools/parts/skin.mjs: a modelled envelope, not the scanned skin) and the box template (docs/box_template.pdf, made from the
+  joint cavity and the knee placement by tools/template/box.mjs).
 
 ## Knee motion (models/knee/motion.json)
 Derived from the **Open Knee(s) oks003** joint mechanics data (passive flexion 0–90°, simVITRO robot; laxity limits from
