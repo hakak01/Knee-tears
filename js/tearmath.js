@@ -11,10 +11,18 @@
 //    section turned along it, inner edge rolled up). Both fade to 0 at the tear ends (attached).
 //  - dist(): signed distance to the torn meniscus (probe touch + stop): radial = the intact meniscus field read through the
 //    lip motion (the gap between the lips is free); fragment = (meniscus minus the fragment's place) ∪ (the fragment moved).
+//  - knee-tears step 2B: BEND (flap, horizontal cleavage): the torn part turns about a hinge axis; each vertex by its own share
+//    w of the angle (stored per vertex), so it bends (not a rigid block) next to where it stays attached. Flap: one axis (the
+//    bottom of its base), 0 = in its bed, 1 = flipped 180° down under the meniscus next to it (start: hidden). Horizontal: the
+//    upper leaf bends up about the split's deep end (an axis every 1 mm along it), up to 25°.
+//    COMPLEX: 4 small clefts, each a small radial tear (two lips, own openings); the worn free edge is read back through the
+//    wear (unerode) before the intact field is asked.
 //  - Probe drag: the real probe tip TAKES a torn part when it touches it; the touched tissue point then follows the tip as
 //    closely as the part can move (best state σ); the part is let go when the tip is more than RELEASE away from that point.
 //    Let go: radial lips and a longitudinal fragment spring back; a bucket-handle settles where it is nearer: in place or in
 //    the notch (push it back past half way and it reduces; pull it past half way and it falls into the notch).
+//    Step 2B: a flap settles like a bucket-handle (in its bed or flipped under); a horizontal leaf and complex clefts spring
+//    back. The horizontal leaf is taken only from inside the split (the tip at its mouth or under the leaf), not from on top.
 
 export const DRAG = {
   takeM: 0.0015,       // the tip takes a torn part when it is this close to it (or inside it)
@@ -51,10 +59,20 @@ export function tearModel(t, ks = 1, displaced = false) {
   const k = 0.001 * ks, P = v => v.map(x => x * k);
   const m = { id: t.id, type: t.type, men: t.men, loc: t.loc, file: t.file, k, dofs: t.dofs.slice() };
   m.n = t.frame.n;
+  m.bistable = t.type === 'bucket' || t.type === 'flap';   // let go: settles at whichever end is nearer (else springs back)
   if (t.radial) {
     const r = t.radial;
     m.radial = { M0: P(r.M0), T: r.T, N: r.N, aIn: r.aIn * k, a1: r.a1 * k, lambda: r.lambdaMM * k, gap: r.gapMM * k, base: r.baseOpen };
     m.rest = [0, 0];
+  } else if (t.bend) {          // knee-tears step 2B: flap, horizontal cleavage
+    m.bend = bendModel(t, k);
+    m.rest = [t.type === 'flap' ? 1 : 0];                   // the flap starts flipped under (hidden)
+    if (t.type === 'horiz') m.takeOK = r => sheetGap(m.bend, r.q, r.c) < 0.0005 * (k / 0.001);   // only from inside the split
+  } else if (t.complex) {
+    const c = t.complex, e = c.erode;
+    m.complex = { clefts: c.clefts.map(r => ({ M0: P(r.M0), T: r.T, N: r.N, aIn: r.aIn * k, a1: r.a1 * k, lambda: c.lambdaMM * k, gap: c.gapMM * k, base: c.baseOpen })),
+      o: P(t.frame.o), ex: t.frame.ex, ez: t.frame.ez, c: e.c.map(x => x * k), e: e.e.map(x => x * k), rin: e.rin.map(x => x * k), fall: e.fallMM * k };
+    m.rest = m.complex.clefts.flatMap(() => [0, 0]);
   } else {
     const f = t.frag, sp = 1 * k;   // bins every 1 mm
     m.frag = { a0: f.a0 * k, a1: f.a1 * k, orient: f.orient, line: f.line.map(P), sp, transit: t.bucket ? t.bucket.transitMM * k : 0,
@@ -89,6 +107,7 @@ export const radialShift = (r, w, o) => (r.base + o) * r.gap * w;
 
 /** Offset (m) of a rest vertex: stored weight wv (signed: + / − lip; radial) or along-tear a (fragment). state = model state. */
 export function vertexOffset(m, state, p, wv, a, out = [0, 0, 0]) {
+  if (m.bend || m.complex) { const q = m.bend ? bendMove(m.bend, state[0], p, wv, a) : complexMove(m.complex, state, p, wv, a, m.k); out[0] = q[0] - p[0]; out[1] = q[1] - p[1]; out[2] = q[2] - p[2]; return out; }
   if (m.radial) {
     const side = wv > 0 ? 0 : 1, s = radialShift(m.radial, Math.abs(wv), state[side]) * (wv > 0 ? 1 : -1);
     out[0] = m.radial.T[0] * s; out[1] = m.radial.T[1] * s; out[2] = m.radial.T[2] * s;
@@ -212,21 +231,9 @@ export const fragW = (F, a) => { if (a <= F.a0 || a >= F.a1) return 0; const { i
  * Returns { d, part: '' | 'lip+' | 'lip-' | 'frag' (what is nearest), q (rest point of the nearest torn tissue), w }.
  */
 export function tearDist(m, state, p, men) {
-  if (m.radial) {
-    const r = m.radial, L = radialLocal(r, p);
-    if (L.a > r.a1 + 0.003 || L.a < r.aIn - 0.004 || Math.abs(L.g) > 5 * r.lambda) return { d: men(p), part: '' };
-    // undo the lip shift (two fixed-point steps); crossing the cut plane on the way back = in the gap between the lips
-    const side = L.g >= 0 ? 0 : 1, sg = side ? -1 : 1;
-    let q = p;
-    for (let it = 0; it < 2; it++) { const w = radialLocal(r, q).w; q = sub(p, mul(r.T, sg * radialShift(r, w, state[side]))); }
-    const Lq = radialLocal(r, q), part = side ? 'lip-' : 'lip+';
-    if (Lq.a < r.a1 && Math.sign(Lq.g || 1) !== sg) {
-      const wf = clamp01((r.a1 - L.a) / (r.a1 - r.aIn)), fp = radialShift(r, wf, state[0]), fm = radialShift(r, wf, state[1]);
-      const inGap = Math.min(fp - L.g, L.g + fm), d0 = men(p);
-      return { d: d0 < 0 ? Math.max(1e-5, inGap) : d0, part, q, w: Lq.w };
-    }
-    return { d: men(q), part, q, w: Lq.w };
-  }
+  if (m.radial) return radialDist(m.radial, state[0], state[1], p, men);
+  if (m.bend) return bendDist(m, state[0], p, men);
+  if (m.complex) return complexDist(m, state, p, men);
   const F = m.frag, sig = state[0];
   const near = inBox(F.box, p);
   if (!near) return { d: men(p), part: '' };
@@ -240,8 +247,183 @@ export function tearDist(m, state, p, men) {
   return piece < main ? { d: piece, part: 'frag', q: u.p, w: fragW(F, u.a), a: u.a } : { d: main, part: '' };
 }
 
+/** Radial tear (or one cleft of a complex tear): distance with the lips open by o0 (+ lip) and o1 (− lip). men = intact field. */
+function radialDist(r, o0, o1, p, men) {
+  const L = radialLocal(r, p);
+  if (L.a > r.a1 + 0.003 || L.a < r.aIn - 0.004 || Math.abs(L.g) > 5 * r.lambda) return { d: men(p), part: '' };
+  // undo the lip shift (two fixed-point steps); crossing the cut plane on the way back = in the gap between the lips
+  const side = L.g >= 0 ? 0 : 1, sg = side ? -1 : 1, o = side ? o1 : o0;
+  let q = p;
+  for (let it = 0; it < 2; it++) { const w = radialLocal(r, q).w; q = sub(p, mul(r.T, sg * radialShift(r, w, o))); }
+  const Lq = radialLocal(r, q), part = side ? 'lip-' : 'lip+';
+  if (Lq.a < r.a1 && Math.sign(Lq.g || 1) !== sg) {
+    const wf = clamp01((r.a1 - L.a) / (r.a1 - r.aIn)), fp = radialShift(r, wf, o0), fm = radialShift(r, wf, o1);
+    const inGap = Math.min(fp - L.g, L.g + fm), d0 = men(p);
+    return { d: d0 < 0 ? Math.max(1e-5, inGap) : d0, part, q, w: Lq.w };
+  }
+  return { d: men(q), part, q, w: Lq.w };
+}
+
+// ---------- knee-tears step 2B: bend (flap, horizontal cleavage) ----------
+/** The bend model from a tears.json entry (k = metres per json mm). */
+function bendModel(t, k) {
+  const b = t.bend, P = v => v.map(x => x * k), fr = t.frame;
+  const B = { kind: b.kind, Th: b.maxDeg * Math.PI / 180, o: P(fr.o), n: fr.n, ex: fr.ex, ez: fr.ez };
+  if (b.kind === 'flap') {
+    B.axis = { H: P(b.H), k: b.k, e1: b.e1 }; B.blend = b.blendMM * k; B.poly = b.poly.map(P); B.reach = b.reachMM * k;
+  } else {
+    B.a0 = b.a0 * k; B.a1 = b.a1 * k; B.ramp = b.rampMM * k; B.end = b.endMM * k;
+    B.axes = b.axes.map(x => ({ a: x.a * k, H: P(x.H), k: x.k, e1: x.e1, depth: x.depth * k }));
+    const pl = b.polar;
+    B.polar = { c: pl.c.map(x => x * k), phi0: pl.phi0 * Math.PI / 180, span: pl.spanDeg * Math.PI / 180, post: pl.postFirst, s0: pl.s0, ds: pl.ds,
+      a: pl.a.map(x => x * k), rin: pl.rin.map(x => x * k) };
+    const g = b.sheet; B.sheet = { a0: g.a0 * k, b0: g.b0 * k, step: g.step * k, na: g.na, nb: g.nb, h: Float64Array.from(g.h, x => x * k) };
+  }
+  return B;
+}
+const sstep = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+/** Rotate vector v about unit axis k by th (Rodrigues). */
+function rotV(k, th, v) {
+  const c = Math.cos(th), s = Math.sin(th), kv = dot(k, v), x = crs(k, v);
+  return [v[0] * c + x[0] * s + k[0] * kv * (1 - c), v[1] * c + x[1] * s + k[1] * kv * (1 - c), v[2] * c + x[2] * s + k[2] * kv * (1 - c)];
+}
+const toPlane = (B, p) => { const d = sub(p, B.o); return [dot(d, B.ex), dot(d, B.ez)]; };
+/** Flap place (in the meniscus plane): signed distance to its outline polygon, < 0 inside. */
+function polyDist(poly, q) {
+  let d = Infinity, inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j], ex = b[0] - a[0], ey = b[1] - a[1], ll = ex * ex + ey * ey, t = ll ? clamp01(((q[0] - a[0]) * ex + (q[1] - a[1]) * ey) / ll) : 0;
+    d = Math.min(d, Math.hypot(a[0] + ex * t - q[0], a[1] + ey * t - q[1]));
+    if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside ? -d : d;
+}
+/** Horizontal: { a (along the free edge), b (from it toward the rim, +) } of a point: on the ray from the meniscus's chart
+ *  centre through it (in the meniscus plane), as the build maps it. Outside the mapped stretch: a far outside a0..a1. */
+function edgeLocal(B, p) {
+  const M = B.polar, q = toPlane(B, p), u = q[0] - M.c[0], v = q[1] - M.c[1];
+  let x = Math.atan2(v, u) - M.phi0; x = ((x % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  let s = x / M.span; if (!M.post) s = 1 - s;
+  const y = (s - M.s0) / M.ds, n = M.a.length;
+  if (!(y >= 0 && y <= n - 1)) return { a: -1, b: 0 };
+  const i = Math.min(n - 2, Math.floor(y)), t = y - i;
+  return { a: M.a[i] + (M.a[i + 1] - M.a[i]) * t, b: Math.hypot(u, v) - (M.rin[i] + (M.rin[i + 1] - M.rin[i]) * t) };
+}
+function axisAt(B, a) {
+  const X = B.axes, x = (a - X[0].a) / (X[1].a - X[0].a), i = Math.max(0, Math.min(X.length - 2, Math.floor(x))), t = clamp01(x - i), u = X[i], v = X[i + 1];
+  const L = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  return { H: L(u.H, v.H), k: nrm(L(u.k, v.k)), e1: nrm(L(u.e1, v.e1)), depth: u.depth + (v.depth - u.depth) * t };
+}
+const sheetH = (B, a, b) => {
+  const g = B.sheet, x = Math.max(0, Math.min(g.na - 1.0001, (a - g.a0) / g.step)), y = Math.max(0, Math.min(g.nb - 1.0001, (b - g.b0) / g.step)), i = Math.floor(x), j = Math.floor(y), tx = x - i, ty = y - j;
+  const q = (ii, jj) => g.h[ii * g.nb + jj];
+  return (q(i, j) * (1 - tx) + q(i + 1, j) * tx) * (1 - ty) + (q(i, j + 1) * (1 - tx) + q(i + 1, j + 1) * tx) * ty;
+};
+/** Horizontal: how far a rest point is above the split (m, − = below). c = its edgeLocal if known. */
+export function sheetGap(B, p, c = null) { c = c || edgeLocal(B, p); return dot(sub(p, B.o), B.n) - sheetH(B, c.a, c.b); }
+/** The place of the moving part (rest frame): < 0 inside. Flap: its outline (whole height). Horizontal: the upper leaf. */
+function bendRegion(B, p, c = null) {
+  if (B.kind === 'flap') return polyDist(B.poly, toPlane(B, p));
+  c = c || edgeLocal(B, p);
+  const ax = axisAt(B, c.a);
+  return Math.max(c.b - ax.depth, B.a0 - c.a, c.a - B.a1, -sheetGap(B, p, c));
+}
+/** Share of the full turn of a rest point (as the build stores per vertex). */
+function bendW(B, p, c = null) {
+  if (B.kind === 'flap') return bendRegion(B, p) < 0 ? clamp01(dot(sub(p, B.axis.H), B.axis.e1) / B.blend) : 0;
+  c = c || edgeLocal(B, p);
+  if (bendRegion(B, p, c) >= 0) return 0;
+  const ax = axisAt(B, c.a);
+  return sstep((c.a - B.a0) / B.end) * sstep((B.a1 - c.a) / B.end) * sstep((ax.depth - c.b) / B.ramp);
+}
+/** Where rest point p (share w of the turn; a = its along-tear place, horizontal) is at state σ. */
+function bendMove(B, sig, p, w, a) {
+  if (!(w > 0) || !(sig > 0)) return p;
+  const ax = B.kind === 'flap' ? B.axis : axisAt(B, a);
+  return add(ax.H, rotV(ax.k, sig * B.Th * w, sub(p, ax.H)));
+}
+/** Rest points that a point q near the moved part may have come from (each turned by its own share of the angle). */
+function bendUnmove(B, sig, q) {
+  let ax, Wx, xb, c = null;
+  if (B.kind === 'flap') { ax = B.axis; Wx = x => clamp01(x / B.blend); xb = B.blend; }
+  else {
+    c = edgeLocal(B, q); ax = axisAt(B, c.a);
+    const T = sstep((c.a - B.a0) / B.end) * sstep((B.a1 - c.a) / B.end);
+    Wx = x => T * sstep(x / B.ramp); xb = B.ramp;
+  }
+  const d = sub(q, ax.H), e2 = crs(ax.k, ax.e1), x = dot(d, ax.e1), y = dot(d, e2), r = Math.hypot(x, y), al = Math.atan2(y, x), th = sig * B.Th;
+  const out = [], push = xp => out.push(add(ax.H, rotV(ax.k, -th * Wx(xp), d)));
+  const xr = r * Math.cos(al - th * Wx(xb + 1));   // beyond the bend zone: one rigid turn
+  if (xr >= xb) push(xr);
+  const F = xp => r * Math.cos(al - th * Wx(xp)) - xp;
+  let x0 = 0, f0 = F(0);
+  for (let i = 1; i <= 8; i++) {
+    const x1 = xb * i / 8, f1 = F(x1);
+    if (f0 === 0) push(x0);
+    else if (f0 * f1 < 0) { let lo = x0, hi = x1, flo = f0; for (let it = 0; it < 14; it++) { const mid = (lo + hi) / 2, fm = F(mid); if (fm * flo <= 0) hi = mid; else { lo = mid; flo = fm; } } push((lo + hi) / 2); }
+    x0 = x1; f0 = f1;
+  }
+  return out;
+}
+/** Bend tear: distance to (meniscus minus the moving part's place) ∪ (the moving part where it is now). */
+function bendDist(m, sig, p, men) {
+  const B = m.bend;
+  if (B.kind === 'flap') { if (Math.hypot(...sub(p, B.axis.H)) > B.reach + 0.003 * (m.k / 0.001)) return { d: men(p), part: '' }; }
+  else {
+    const c = edgeLocal(B, p), s = m.k / 0.001;
+    if (c.a < B.a0 - 0.003 * s || c.a > B.a1 + 0.003 * s || c.b < -0.006 * s || c.b > 0.016 * s) return { d: men(p), part: '' };
+  }
+  const reg = bendRegion(B, p);
+  if (B.kind === 'horiz' && sig < 0.05) {   // the split is (nearly) closed: a tip at its mouth, just above or below it, is at the leaf
+    const c = edgeLocal(B, p), gap = sheetGap(B, p, c), s = m.k / 0.001;
+    if (Math.abs(gap) < 0.0006 * s && c.b < axisAt(B, c.a).depth && c.a > B.a0 && c.a < B.a1) {
+      const q = add(p, mul(B.n, 0.00005 * s - gap)), d = men(p);
+      return { d, part: 'frag', q, w: bendW(B, q), a: c.a, c };
+    }
+  }
+  if (!(sig > 0)) { const d = men(p); return reg < 0 ? { d, part: 'frag', q: p, w: bendW(B, p), a: B.kind === 'flap' ? 0 : edgeLocal(B, p).a } : { d, part: '' }; }
+  const main = Math.max(men(p), -reg);
+  let best = null;
+  for (const pc of bendUnmove(B, sig, p)) { const piece = Math.max(men(pc), bendRegion(B, pc)); if (!best || piece < best.d) best = { d: piece, q: pc }; }
+  if (best && best.d < main) { const c = B.kind === 'flap' ? null : edgeLocal(B, best.q); return { d: best.d, part: 'frag', q: best.q, w: bendW(B, best.q, c), a: c ? c.a : 0, c }; }
+  return { d: main, part: '' };
+}
+
+// ---------- knee-tears step 2B: complex / degenerative ----------
+/** The worn edge: how far (m, in the meniscus plane, out from the chart centre) a rest point was pushed. */
+function wearAt(C, p) {
+  const d = sub(p, C.o), u = dot(d, C.ex) - C.c[0], v = dot(d, C.ez) - C.c[1], r = Math.hypot(u, v);
+  let x = Math.atan2(v, u) * 180 / Math.PI; x = ((x % 360) + 360) % 360;
+  const i = Math.floor(x), t = x - i, j = (i + 1) % 360, e = C.e[i] * (1 - t) + C.e[j] * t;
+  if (!(e > 0) || r < 1e-9) return null;
+  const rr = r - (C.rin[i] * (1 - t) + C.rin[j] * t), f = rr <= 0 ? 1 : rr >= C.fall ? 0 : (1 - rr / C.fall) ** 2;
+  return f > 0 ? { k: e * f, dir: add(mul(C.ex, u / r), mul(C.ez, v / r)) } : null;
+}
+/** Worn (drawn) point -> where it was before the wear (three fixed-point steps). */
+export function unwear(C, p) {
+  let q = p;
+  for (let it = 0; it < 3; it++) { const w = wearAt(C, q); if (!w) return q; q = sub(p, mul(w.dir, w.k)); }
+  return q;
+}
+function complexMove(C, state, p, wv, a, k) {
+  if (!wv) return p;
+  const i = Math.max(0, Math.min(C.clefts.length - 1, Math.round(a / k))), r = C.clefts[i], side = wv > 0 ? 0 : 1, s = radialShift(r, Math.abs(wv), state[2 * i + side]) * (wv > 0 ? 1 : -1);
+  return s ? add(p, mul(r.T, s)) : p;
+}
+function complexDist(m, state, p, men) {
+  const C = m.complex, menW = q => men(unwear(C, q));
+  let bi = -1, bg = Infinity;
+  C.clefts.forEach((r, i) => { const L = radialLocal(r, p); if (L.a > r.a1 + 0.003 || L.a < r.aIn - 0.004 || Math.abs(L.g) > 5 * r.lambda) return; if (Math.abs(L.g) < bg) { bg = Math.abs(L.g); bi = i; } });
+  if (bi < 0) return { d: menW(p), part: '' };
+  const res = radialDist(C.clefts[bi], state[2 * bi], state[2 * bi + 1], p, menW);
+  if (res.part) { res.dof = 2 * bi + (res.part === 'lip-' ? 1 : 0); res.a = bi * m.k; }
+  return res;
+}
+
 /** Where the torn tissue point q (rest; a = along-tear for a fragment) is at state value x of dof `dof`. */
 export function pointAt(m, dof, x, q, a) {
+  if (m.bend) return bendMove(m.bend, x, q, bendW(m.bend, q), a);
+  if (m.complex) { const r = m.complex.clefts[dof >> 1], w = radialLocal(r, q).w, s = radialShift(r, w, x) * (dof & 1 ? -1 : 1); return add(q, mul(r.T, s)); }
   if (m.radial) { const w = radialLocal(m.radial, q).w, s = radialShift(m.radial, w, x) * (dof === 0 ? 1 : -1); return add(q, mul(m.radial.T, s)); }
   return fragMove(m, x, q, a, 1);
 }
@@ -276,15 +458,15 @@ export function dragStep(m, st, tip, dt, distFn) {
     else {
       const was = st.state[t.dof];
       st.state[t.dof] = b.x;
-      if (m.type === 'bucket' && (was < 0.5) !== (b.x < 0.5)) ev.push('flip');
+      if (m.bistable && (was < 0.5) !== (b.x < 0.5)) ev.push('flip');
       const now = pointAt(m, t.dof, b.x, t.q, t.a);
       st.speed = dt > 0 ? Math.hypot(...sub(now, before)) / dt : 0;
     }
   } else if (st.take) { st.take = null; ev.push('drop'); }
   if (!st.take && tip) {
     const r = distFn(tip);
-    if (r.part && r.d < DRAG.takeM && r.w >= DRAG.minW) {
-      const dof = r.part === 'lip-' ? 1 : 0;
+    if (r.part && r.d < DRAG.takeM && r.w >= DRAG.minW && (!m.takeOK || m.takeOK(r))) {
+      const dof = r.dof !== undefined ? r.dof : r.part === 'lip-' ? 1 : 0;
       st.take = { dof, q: r.q, a: r.a };
       ev.push('take');
     }
@@ -293,7 +475,7 @@ export function dragStep(m, st, tip, dt, distFn) {
   for (let d = 0; d < st.state.length; d++) {
     if (st.take && st.take.dof === d) continue;
     const x = st.state[d];
-    if (m.type === 'bucket') {
+    if (m.bistable) {
       const goal = x >= 0.5 ? 1 : 0, step = DRAG.settlePerS * dt;
       st.state[d] = Math.abs(goal - x) <= step ? goal : x + Math.sign(goal - x) * step;
     } else if (x !== 0) {

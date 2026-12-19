@@ -9,6 +9,9 @@
 //    shared by both lips, so the result is still one closed surface.
 //  - fray: fibrous torn faces (radial tear: fibre ends sticking out; longitudinal: ridges along the fibres), a slightly
 //    ragged edge line.
+// knee-tears step 2B: the cut surface may also be HORIZONTAL (a sheet at mid-height: horizontal cleavage). cut.slit(a, b) gets
+// the height-coordinate b too (a 2-D slit region on the sheet), and cut.front(A, B, h) (optional) gives the crack front's
+// points between two crack tips (default: a straight line in (a, b)).
 import cdt2d from 'cdt2d';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -138,7 +141,8 @@ export function lineAt(L, A, a) {
 /**
  * Slit cut (see the top of the file). P = Float64Array (mm) vertex positions, T = triangle indices (closed surface).
  * cut = { chart(p3) -> { g, a, b, ok } (g = signed distance to the cut surface, a = along the cut, b = height; ok = g is
- *         meaningful here), slit(a) -> bool, surf(a, b) -> p3 (point on the cut surface), gMax (mm, edges farther are not cut) }
+ *         meaningful here), slit(a, b) -> bool, surf(a, b) -> p3 (point on the cut surface), gMax (mm, edges farther are not cut),
+ *         front(A, B, h) -> [[a, b]…] (optional, step 2B: the crack front's inner points from tip A to tip B; default straight) }
  * h = grid spacing of the torn faces (mm).
  * Returns { P: [[x,y,z]…], T: [[i,j,k]…], info: [{ kind: 'orig'|'chain'|'tip'|'front'|'cap', side: -1|0|1, a, b }…],
  *           chains, fronts, caps: { '1': [vertex ids], '-1': [...] } }.
@@ -156,7 +160,7 @@ export function slitCut(P, T, cut, h = 0.25) {
     let c = null;
     if (g[i] * g[j] < 0 && CH[i].ok && CH[j].ok && Math.abs(g[i]) < cut.gMax && Math.abs(g[j]) < cut.gMax) {
       const t = g[i] / (g[i] - g[j]), p = add(V[i], mul(sub(V[j], V[i]), t)), cc = cut.chart(p);
-      c = { key: k, i, j, p, a: cc.a, b: cc.b, slit: cut.slit(cc.a), ids: null, tip: null, link: [] };
+      c = { key: k, i, j, p, a: cc.a, b: cc.b, slit: cut.slit(cc.a, cc.b), ids: null, tip: null, link: [] };
     }
     X.set(k, c); return c;
   };
@@ -238,11 +242,12 @@ export function slitCut(P, T, cut, h = 0.25) {
     const last = ch[ch.length - 1], pe = partner.get(last.key);
     // front from `last` to the partner tip (interior points, shared by both lips)
     const A = [last.a, last.b], Bp = [pe.c.a, pe.c.b], L = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]), m = Math.max(1, Math.ceil(L / h));
-    const fr = [];
-    for (let k = 1; k < m; k++) {
+    const fr = [], inner = cut.front ? cut.front(A, Bp, h) : null;
+    if (!inner) for (let k = 1; k < m; k++) {
       const a = A[0] + (Bp[0] - A[0]) * k / m, b = A[1] + (Bp[1] - A[1]) * k / m, id = addV(cut.surf(a, b), { kind: 'front', side: 0, a, b });
       poly.push({ a, b, front: id }); fr.push(id);
     }
+    else for (const [a, b] of inner) { const id = addV(cut.surf(a, b), { kind: 'front', side: 0, a, b }); poly.push({ a, b, front: id }); fr.push(id); }
     fronts.push({ from: last.tip, to: pe.c.tip, ids: fr });
     ci = pe.ci; dir = pe.end === 0 ? 1 : -1;
   }
@@ -250,8 +255,11 @@ export function slitCut(P, T, cut, h = 0.25) {
   // interior grid + constrained triangulation of the polygon
   const pts = poly.map(q => [q.a, q.b]), E = pts.map((_, k) => [k, (k + 1) % pts.length]);
   const segD = (q, p0, p1) => { const e = [p1[0] - p0[0], p1[1] - p0[1]], ll = e[0] * e[0] + e[1] * e[1]; let t = ll ? ((q[0] - p0[0]) * e[0] + (q[1] - p0[1]) * e[1]) / ll : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p0[0] + e[0] * t - q[0], p0[1] + e[1] * t - q[1]); };
-  const inside = q => { let w = false; for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) { const a = pts[k], b = pts[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
-  const bd = q => { let d = Infinity; for (let k = 0; k < pts.length; k++) d = Math.min(d, segD(q, pts[k], pts[(k + 1) % pts.length])); return d; };
+  // (step 2A's tears count the polygon with the grid points added so far: fewer, coarser torn-face points; kept as it was so
+  // their files do not change. Step 2B's cuts set cut.wholeGrid: the polygon alone, a full fine grid.)
+  const np = () => (cut.wholeGrid ? nPoly : pts.length);
+  const inside = q => { let w = false; const N = np(); for (let k = 0, j = N - 1; k < N; j = k++) { const a = pts[k], b = pts[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) w = !w; } return w; };
+  const bd = q => { let d = Infinity; const N = np(); for (let k = 0; k < N; k++) d = Math.min(d, segD(q, pts[k], pts[(k + 1) % N])); return d; };
   let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
   for (const p of pts) { lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1])]; hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1])]; }
   const nPoly = pts.length, grid = [];
@@ -280,6 +288,9 @@ export function slitCut(P, T, cut, h = 0.25) {
   }
   const flip1 = vote > 0;   // normal points to +g: wrong for lip +1
   for (const [i, j, k] of tris) {
+    // step 2B (a crack front with corners): a torn-face triangle of three front points (shared by both lips) would be the same
+    // triangle twice, back to back: left out (the two faces then meet along its third edge)
+    if (cut.front && i < nPoly && j < nPoly && k < nPoly && poly[i].front !== undefined && poly[j].front !== undefined && poly[k].front !== undefined) continue;
     const p = [ids[1][i], ids[1][j], ids[1][k]], q = [ids[-1][i], ids[-1][j], ids[-1][k]];
     OUT.push(flip1 ? [p[0], p[2], p[1]] : p, flip1 ? q : [q[0], q[2], q[1]]);
   }
@@ -304,7 +315,7 @@ export function edgeCheck(T) {
 // ---------- fibrous torn faces ----------
 /** Deterministic hash noise 0..1. */
 export function hash(i, j, k = 0) { let x = Math.imul(i | 0, 374761393) ^ Math.imul(j | 0, 668265263) ^ Math.imul(k | 0, 2147483647); x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; }
-function vnoise(x, y, seed) {   // smooth value noise
+export function vnoise(x, y, seed) {   // smooth value noise (step 2B: exported, complex tear)
   const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
   const a = hash(i, j, seed), b = hash(i + 1, j, seed), c = hash(i, j + 1, seed), d = hash(i + 1, j + 1, seed);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;

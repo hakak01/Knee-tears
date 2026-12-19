@@ -17,15 +17,16 @@ clone it next to this repo and search only what you need). Changes for knee-tear
   owner OK 18–19 Dec 2026),
   collision.glb (simplified invisible copies), knee_sdf.bin (distance fields from the collision copies), manifest.json
   (frame, portals, numbers), motion.json (flexion table), soft.glb / soft.json / soft_cavity.bin (soft tissue),
-  tears/*.glb (18 pre-cut menisci) + tears.json (step 2A).
+  tears/*.glb (36 pre-cut menisci: 18 step 2A + 18 step 2B) + tears.json.
 - `assets/oks008/stl/` = the 16 source STLs (CC BY 4.0). `tools/motion/oks003_motion.json` = Kn33-box motion (source).
 
 ## Build (dev only, ~5 min): `cd tools/parts && npm install && npm run build`
 1. `build_oks008.mjs`: STL -> knee.glb (no mirror; step 5b lightens only fibula, quad tendon, MCL, LCL, patellar tendon, tibial shaft), collision.glb (meshopt ≤0.15 mm), knee_sdf.bin, manifest.
 2. `motion008.mjs`: oks003 motion scaled ×1.168 to oks008, femur seated on the tibial cartilage -> motion.json.
-3. `soft.mjs`: soft tissue around the bones. 4. `tears.mjs` (+ `tearcut.mjs`): cuts + frays the 18 tears
-   (radial / long / bucket × m / l × ant / body / post; `node tears.mjs plan <out.svg>` draws the cut lines; tear sizes in the
-   RADIAL / LONG / BUCKET constants). 5. `targets.mjs`: prints tour stops / drill targets (copy into
+3. `soft.mjs`: soft tissue around the bones. 4. `tears.mjs` (+ `tearcut.mjs`, `tears2b.mjs`): cuts + frays the 36 tears
+   (radial / long / bucket / flap / horiz / complex × m / l × ant / body / post; sizes in the RADIAL / LONG / BUCKET
+   (tears.mjs) and FLAP / HORIZ / COMPLEX (tears2b.mjs) constants; `node tears.mjs flap` = one type only, updates just its
+   tears.json entries; `node tears.mjs plan <out.svg>` draws the 2A cut lines). 5. `targets.mjs`: prints tour stops / drill targets (copy into
    js/tourmath.js STOPS, js/trimath.js DRILL by hand when the knee changes).
 
 ## Knee frame (metres in the app, mm in tools)
@@ -45,19 +46,23 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
 - `js/scope.js` (scope picture + FPS line), `js/rod.js`, `js/probe.js`, `js/calibration.js` / `calibmath.js` /
   `shaftcal.js` (rod / probe calibration), `js/menu.js` / `panel.js` (in-VR panel; Knee page has the credit line).
 - Haptics: `js/contactmath.js` `pulseFor` / `meniscusBuzz`, `js/contact.js`, `js/boxmode.js` — vibration ONLY for the
-  probe on the meniscus or a torn part (touch, slide, press, moving a held torn part; bucket half-way pulse).
+  probe on the meniscus or a torn part (touch, slide, press, moving a held torn part; bucket / flap half-way pulse).
   Calibration "hold still / captured" buzzes are kept.
 - `js/tri.js` / `trimath.js` (5 drill targets), `js/tour.js` / `tourmath.js` (tour stops).
 - Tears (step 2A): `js/tear.js` (Tear class: select / reset, swaps the meniscus mesh via `knee.setMeniscus`, follows the
   slide via `knee.menHook`, probe drag in `update(dt, realProbeTip)` from main.js, `dist` for `parts.menTouch`),
   `js/tearmath.js` (models, moves, tear-aware distance, `dragStep`), menu Tear tab, `settings.tear {type, men, loc}`.
   Mesh vertex uv = (move weight, place along the tear / 100 mm), read then deleted at load.
+- Step 2B tears (same files): flap (`bend.kind 'flap'`: starts flipped 180° under, bistable like the bucket; fold line
+  leans toward the flap so it hides), horizontal (`'horiz'`: upper leaf bends up about axes along the split's deep end;
+  taken only from inside the split: `m.takeOK`; `tear.js _femurCap` stops it 1 mm into the femur), complex (`t.complex`:
+  4 radial-like clefts, 2 dofs each, + worn edge: `unwear`). 2B weights |w| < 0.001 snapped to 0 at load (Draco); 2A not.
 
 ## Tests (run from repo root)
-- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear>.test.mjs`;
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear>.test.mjs` (tear needs tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

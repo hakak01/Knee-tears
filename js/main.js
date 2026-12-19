@@ -3,7 +3,8 @@
 // knee-tears step 1: haptics ONLY when the probe touches / moves the meniscus (and the calibration 'hold still' buzzes);
 // FPS counter on the scope monitor. Step 2A: meniscal tears (js/tear.js, Tear page): radial, vertical longitudinal,
 // bucket-handle (undisplaced / displaced), medial or lateral, anterior horn / body / posterior horn; the probe moves the torn
-// parts; buzz when the probe touches or moves a meniscus or a torn part. Kn33-box history below.
+// parts; buzz when the probe touches or moves a meniscus or a torn part. Step 2B: flap (flipped under, the probe pulls it out),
+// horizontal cleavage (the probe lifts the upper leaf) and complex / degenerative tears (same system). Kn33-box history below.
 // Kn33-box: knee arthroscopy box trainer (Meta Quest 3, WebXR passthrough). Phase 1: true knee (oks003) + headset
 // skeleton + rod calibration + box calibration + fulcrum lock; the knee sits in the box, portals on AL / AM.
 // Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (left grip grabs it),
@@ -41,7 +42,7 @@ import { Tear } from './tear.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.2';   // knee-tears build step 2A (meniscal tears: radial, longitudinal, bucket-handle)
+export const APP_VERSION = '0.3';   // knee-tears build step 2B (+ flap, horizontal cleavage, complex / degenerative tears)
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -126,7 +127,7 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
 const parts = new KneeParts(knee);              // this knee with the interface the copied files expect
 // knee-tears step 2A: the meniscal tear shown now (Tear page). It replaces a meniscus mesh (room + scope copy), moves the torn
 // part on top of the meniscus slide (knee.menHook), and gives the probe the torn menisci (parts.menTouch).
-const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle past half way: one pulse
+const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle / flap past half way: one pulse
 parts.tear = tear;
 knee.menHook = (key, arr) => tear.onSlid(key, arr);
 const scope = new Scope({ renderer, scene, rod });   // camera + light at the rod tip, picture on the OR monitor
