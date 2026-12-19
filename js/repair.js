@@ -26,6 +26,7 @@ export class Repair {
   /** c = { knee (js/knee.js), parts (js/kneeparts.js), tear (js/tear.js) } */
   constructor(c) {
     this.c = c; this.knee = c.knee; this.parts = c.parts; this.tear = c.tear;
+    this.skin = c.skin || null;   // repair R2 (js/skin.js): skin exit of a pass
     this.passes = [];          // passes not yet made into a stitch
     this.stitches = [];        // { kind, passes, holds, a, lo, hi, tied, warn, thread }
     this.ref = null;           // the tear (tear.cur) the stitches belong to
@@ -84,7 +85,8 @@ export class Repair {
   env() {
     const T = this.tear, M = this.knee.sdf.fields.menisci, S = this.parts.soft;
     const cavity = S && S.cavity ? k => { const q = S.restOf ? S.restOf(k) : k; return S.cavity.fields.cavity.dist(q[0], q[1], q[2]); } : null;
-    return { m: T.cur.model, state: T.st.state, men: q => M.dist(q[0], q[1], q[2]), shiftZ: T.shiftZ(), cavity, skin: null };
+    const skinHit = this.skin && this.skin.ready ? (a, b) => this.skin.hit(a, b) : null;   // repair R2: skin exit
+    return { m: T.cur.model, state: T.st.state, men: q => M.dist(q[0], q[1], q[2]), shiftZ: T.shiftZ(), cavity, skinHit };
   }
   _dist() { const e = this.env(); return r => tearDist(e.m, e.state, r, e.men).d; }
 
@@ -305,5 +307,5 @@ const key3 = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
 export function passText(p) {
   const c = p.cross;
   const cr = c ? `crosses the tear · bites ${c.bites.map(b => `${SIDE_NAME[b.side]} ${f1(b.mm)}`).join(', ')} mm · ${c.steep ? 'steep' : Math.round(c.angleDeg) + '° to the tear'}` : 'does NOT cross the tear';
-  return `${SURF_NAME[p.surface] || p.surface} surface · ${cr}${p.capsule ? ` · capsule exit ${f1(p.capsuleMM)} mm past the meniscus` : ''}`;
+  return `${SURF_NAME[p.surface] || p.surface} surface · ${cr}${p.capsule ? ` · capsule exit ${f1(p.capsuleMM)} mm past the meniscus` : ''}${p.skin ? ` · skin ${f1(p.skinMM)} mm` : ''}`;
 }

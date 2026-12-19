@@ -40,10 +40,11 @@ import { Triangulation } from './tri.js';
 import { Tour } from './tour.js';
 import { Tear } from './tear.js';
 import { Repair } from './repair.js';
+import { Skin } from './skin.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.4.0';   // knee-tears repair R1 (shared repair engine: passes, stitches, tie; Repair page) after step 2B + PM horn
+export const APP_VERSION = '0.5.0';   // knee-tears repair R2 (skin over the knee, prepped + draped look; small box template) after R1
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -132,7 +133,11 @@ const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz
   onReset: () => repair.clear('Reset tear: stitches removed.'), onChange: () => repair.sync() });
 parts.tear = tear;
 // knee-tears repair R1: needle passes, stitches and ties on the active tear (Repair page); sutures in the room + scope picture
-const repair = new Repair({ knee, parts, tear });
+// knee-tears repair R2: skin over the room knee (never in the scope picture); bends with the knee (parts.setPose)
+const skin = new Skin();
+scene.add(skin.group);
+parts.skin = skin;
+const repair = new Repair({ knee, parts, tear, skin });
 knee.menHook = (key, arr) => tear.onSlid(key, arr);
 const scope = new Scope({ renderer, scene, rod });   // camera + light at the rod tip, picture on the OR monitor
 scope.onTouch = () => {};                       // knee-tears: no buzz when the lens is held off bone (meniscus only)
@@ -194,7 +199,7 @@ const tipText = () => {
   return d === null ? 'Rod tip: knee not placed yet' : d >= 0 ? `Rod tip to bone / cartilage: ${(d * 1000).toFixed(1)} mm` : `Rod tip INSIDE bone by ${(-d * 1000).toFixed(1)} mm`;
 };
 const menu = createMenu({ S, calib, box, knee, tipText, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
-  probeCal, shaft, tri, tour, parts, tear, repair, swapHands: () => swapHandsNow(),
+  probeCal, shaft, tri, tour, parts, tear, repair, skin, swapHands: () => swapHandsNow(),
   monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
   cycleLook: () => { const L = ['solid', 'see', 'off']; S.settings.kneeLook = L[(L.indexOf(S.settings.kneeLook) + 1) % 3]; S.changed(); } });
@@ -301,6 +306,7 @@ function refreshPage() {
 function showDesk() {
   const pl = deskPlace();
   knee.apply(knee.man ? pl : null, 'solid');
+  knee.hideInside(skin.apply(knee));              // knee-tears repair R2: skin shown = the knee inside is not drawn
   const p = knee.portalsMM();
   portalMarks.visible = !!p;
   if (p) ['al', 'am'].forEach((k, i) => portalMarks.children[i].position.set(pl.R[0] * p[k][0] / 1000, p[k][1] / 1000, p[k][2] / 1000));
@@ -343,6 +349,7 @@ const sizeChanged = () => S.settings.box.kneeSize !== KS.mode;
 knee.load(status, { size: S.settings.box.kneeSize }).then(man => {
   S.settings.box.portals = { al: [...man.portalsMM.al], am: [...man.portalsMM.am] };   // the true knee's portals (not a setting)
   parts.build();                                 // the scope's wet copy of the knee
+  skin.load().then(ok => { if (ok && !renderer.xr.isPresenting) showDesk(); }).catch(err => console.warn('skin not loaded', err));   // repair R2
   parts.loadSoft().then(ok => { if (ok) { tri.prepare(); if (kneePose.cur) kneePose.solve(kneePose.cur, false); } })   // phase 3 soft tissue
     .catch(err => console.warn('soft tissue not loaded', err));
   scope.setKnee({ meshes: [], group: knee.group, model: knee.group });   // follows the drawn knee (box placement, mirror)
@@ -418,6 +425,7 @@ renderer.setAnimationLoop(time => {
     probeStick(dt);                              // probe-hand stick: up / down = flexion, left / right = turn the hook
     kneePose.update(t);                          // knee position (femur + patella), animated ~1 s
     knee.apply(box.kneeT(), S.settings.kneeLook); // knee in the box (null until the box is calibrated)
+    knee.hideInside(skin.apply(knee));            // knee-tears repair R2: skin over the knee (shown: the inside is not drawn)
     if (knee.place) kneeToScan.copy(knee.group.matrix).invert();
     tear.update(dt, realProbeTip());             // knee-tears step 2A: the real probe tip takes / moves / lets go of a torn part
     repair.update();                             // knee-tears repair R1: sutures follow the meniscus / torn part
@@ -452,4 +460,4 @@ renderer.setAnimationLoop(time => {
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow, tear, repair };
+  swapHandsNow, tear, repair, skin };

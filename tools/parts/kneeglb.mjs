@@ -30,3 +30,22 @@ export async function readTear(file) {
   const doc = await io.read(path.join(DIR, file)), prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
   return { pos: new Float32Array(prim.getAttribute('POSITION').getArray()), uv: new Float32Array(prim.getAttribute('TEXCOORD_0').getArray()), idx: new Uint32Array(prim.getIndices().getArray()) };
 }
+
+/** knee-tears repair R2: models/knee/skin.glb (no Draco): { pos (m), uv, raw (_SKIN bytes: tibia, femur, patella weight, kind),
+ *  idx, info (skin.json) }. */
+export async function readSkin() {
+  const info = JSON.parse(fs.readFileSync(path.join(DIR, 'skin.json'), 'utf8'));
+  const doc = await new NodeIO().read(path.join(DIR, info.file)), prim = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+  return { info, pos: new Float32Array(prim.getAttribute('POSITION').getArray()), uv: new Float32Array(prim.getAttribute('TEXCOORD_0').getArray()),
+    raw: new Uint8Array(prim.getAttribute('_SKIN').getArray()), idx: new Uint32Array(prim.getIndices().getArray()) };
+}
+
+/** knee-tears repair R2 (tests): signed distance (m) from a point to a closed surface (pos m, idx): + inside (winding
+ *  number), − outside. */
+export async function surfaceGap(pos, idx) {
+  const THREE = await import('three'), { MeshBVH } = await import('three-mesh-bvh'), { makeWinding } = await import('./sdfbuild.mjs');
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1));
+  const bvh = new MeshBVH(g), wind = makeWinding(Float64Array.from(pos), Uint32Array.from(idx)), v = new THREE.Vector3(), hit = {};
+  return (x, y, z) => { v.set(x, y, z); bvh.closestPointToPoint(v, hit); return wind(x, y, z) > 0.5 ? hit.distance : -hit.distance; };
+}

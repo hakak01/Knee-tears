@@ -145,6 +145,13 @@ export class Knee {
     }
   }
 
+  /** knee-tears repair R2: the skin (js/skin.js) is shown opaque: the parts inside are not drawn (the group stays visible). */
+  hideInside(on) {
+    if (on === this._inside) return;
+    this._inside = on;
+    for (const m of Object.values(this.parts)) m.visible = !on;
+  }
+
   /** Phase 2: put the femur (F) and patella (P) in a position: column-major 4×4 arrays (knee frame, as built -> posed),
    *  or null = the MRI pose. Bands follow (and sag), menisci slide (needs the SDF). settle = the knee has arrived: push the
    *  menisci out of the femur too (skipped while it moves). */

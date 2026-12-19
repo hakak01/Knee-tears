@@ -1,0 +1,254 @@
+{
+ "version": 1,
+ "date": "2026-12-19",
+ "file": "skin.glb",
+ "bytes": 963332,
+ "triangles": 51904,
+ "vertices": 27122,
+ "source": "made-up envelope (SPEC R2 option 2) by tools/parts/skin.mjs round the Open Knee(s) oks008 knee, MRI pose (built on CC BY 4.0 data, see CREDITS.md); the oks008 MRI was not reachable",
+ "rings": 115,
+ "around": 192,
+ "yTopMM": 116,
+ "yBotMM": -74,
+ "minGapMM": 2,
+ "thicknessMM": {
+  "femur": 7,
+  "femoral_cartilage": 7,
+  "tibia": 5,
+  "tibial_cartilage_m": 6,
+  "tibial_cartilage_l": 6,
+  "fibula": 6.5,
+  "patella": 5,
+  "patellar_cartilage": 5,
+  "meniscus_m": 7,
+  "meniscus_l": 7,
+  "mcl": 5.5,
+  "lcl": 5.5,
+  "patellar_tendon": 4.5,
+  "quadriceps_tendon": 6
+ },
+ "drape": {
+  "topMM": 85,
+  "botMM": -45
+ },
+ "smallestGapMM": 2.6,
+ "smallestGapPart": "tibia",
+ "gapMM": {
+  "femur": 4.2,
+  "femoral_cartilage": 5.6,
+  "tibia": 2.6,
+  "tibial_cartilage_m": 12.2,
+  "tibial_cartilage_l": 13.5,
+  "fibula": 6.1,
+  "patella": 5,
+  "patellar_cartilage": 8.2,
+  "meniscus_m": 12.1,
+  "meniscus_l": 13.2,
+  "acl": 29.3,
+  "pcl": 26.4,
+  "mcl": 7.9,
+  "lcl": 8.4,
+  "patellar_tendon": 4.3,
+  "quadriceps_tendon": 5.2
+ },
+ "sections": [
+  {
+   "yMM": -59,
+   "widthMM": 95.5,
+   "xMM": [
+    -54.2,
+    41.3
+   ],
+   "depthMM": 112.9,
+   "zMM": [
+    -76.4,
+    36.5
+   ],
+   "circumferenceMM": 319
+  },
+  {
+   "yMM": -30,
+   "widthMM": 108.4,
+   "xMM": [
+    -61,
+    47.3
+   ],
+   "depthMM": 107.2,
+   "zMM": [
+    -61.1,
+    46.2
+   ],
+   "circumferenceMM": 326
+  },
+  {
+   "yMM": -9,
+   "widthMM": 114,
+   "xMM": [
+    -58.5,
+    55.5
+   ],
+   "depthMM": 104.4,
+   "zMM": [
+    -49.3,
+    55.1
+   ],
+   "circumferenceMM": 336
+  },
+  {
+   "yMM": 0,
+   "widthMM": 115.7,
+   "xMM": [
+    -58.3,
+    57.3
+   ],
+   "depthMM": 107.2,
+   "zMM": [
+    -46.1,
+    61.1
+   ],
+   "circumferenceMM": 342
+  },
+  {
+   "yMM": 10,
+   "widthMM": 114.7,
+   "xMM": [
+    -57.1,
+    57.7
+   ],
+   "depthMM": 114.3,
+   "zMM": [
+    -45.3,
+    68.9
+   ],
+   "circumferenceMM": 351
+  },
+  {
+   "yMM": 30.5,
+   "widthMM": 112.4,
+   "xMM": [
+    -53.9,
+    58.5
+   ],
+   "depthMM": 120.9,
+   "zMM": [
+    -45.4,
+    75.5
+   ],
+   "circumferenceMM": 364
+  },
+  {
+   "yMM": 60.5,
+   "widthMM": 106.1,
+   "xMM": [
+    -55.6,
+    50.4
+   ],
+   "depthMM": 115.8,
+   "zMM": [
+    -39.1,
+    76.7
+   ],
+   "circumferenceMM": 341
+  },
+  {
+   "yMM": 100.5,
+   "widthMM": 117,
+   "xMM": [
+    -66.5,
+    50.5
+   ],
+   "depthMM": 107.6,
+   "zMM": [
+    -33.5,
+    74.1
+   ],
+   "circumferenceMM": 351
+  }
+ ],
+ "incisions": {
+  "al": {
+   "portalMM": [
+    -25,
+    10.8,
+    51.7
+   ],
+   "lengthMM": 5,
+   "gapMM": 1.6,
+   "column": 176,
+   "rows": [
+    50,
+    55
+   ],
+   "envelopeMM": 5.1,
+   "tendonWeight": 0.747,
+   "verts": {
+    "left": [
+     9776,
+     22080,
+     22081,
+     22082,
+     22083,
+     10736
+    ],
+    "right": [
+     9776,
+     9968,
+     10160,
+     10352,
+     10544,
+     10736
+    ],
+    "floor": [
+     9776,
+     22090,
+     22095,
+     22100,
+     22105,
+     10736
+    ]
+   }
+  },
+  "am": {
+   "portalMM": [
+    24,
+    9.2,
+    51.3
+   ],
+   "lengthMM": 5,
+   "gapMM": 1.6,
+   "column": 14,
+   "rows": [
+    49,
+    54
+   ],
+   "envelopeMM": 2.1,
+   "tendonWeight": 0.822,
+   "verts": {
+    "left": [
+     9422,
+     22084,
+     22085,
+     22086,
+     22087,
+     10382
+    ],
+    "right": [
+     9422,
+     9614,
+     9806,
+     9998,
+     10190,
+     10382
+    ],
+    "floor": [
+     9422,
+     22110,
+     22115,
+     22120,
+     22125,
+     10382
+    ]
+   }
+  }
+ }
+}
