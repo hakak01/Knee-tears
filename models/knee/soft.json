@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "date": "2026-12-18",
+  "date": "2026-12-19",
   "file": "soft.glb",
-  "bytes": 642436,
+  "bytes": 642452,
   "triangles": 45244,
   "cavity": "soft_cavity.bin",
   "source": "made by tools/parts/soft.mjs around the Open Knee(s) oks008 knee, MRI pose (built on CC BY 4.0 data, see CREDITS.md)",
@@ -39,11 +39,11 @@
     "minClearFromCondyleMM": -0.4
   },
   "mucosum": {
-    "lengthMM": 34.1,
+    "lengthMM": 34.4,
     "clearFromCruciatesMM": 3.3
   },
   "fronds": {
     "count": 18,
-    "meanLengthMM": 3.8
+    "meanLengthMM": 4.5
   }
 }

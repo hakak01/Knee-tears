@@ -19,9 +19,22 @@
 - Settings: own key; first start copies Kn33-box calibrations (rod, probe, box); never deletes Kn33-box's Quest anchor.
 - All tests pass: 10 Node tests, 6 browser (Quest emulator) tests.
 
+### Step 1b (18 Dec 2026): lighter parts for frame rate (owner OK; Quest FPS was 50–60)
+- `build_oks008.mjs` step 5b: lighter SHOWN copies (≤ 0.05 mm from the real surface) of the fibula (43,740 -> 2,634
+  triangles), quadriceps tendon (42,768 -> 2,090) and the tibial shaft below 30 mm under the joint line (tibia 35,478 ->
+  23,506; the top 20,669 untouched). Shaft border locked: no crack. Femur NOT lightened (scan ends ~11 mm above the pouch).
+- Knee now 422,214 triangles (was 515,970, −18 %); knee.glb 0.68 MB. Collision copies, distance fields, portals, motion
+  unchanged. Soft tissue rebuilt: same, but the 18 random synovial fronds sit in slightly different spots.
+- Tests: knee test counts updated; size test no longer checks the unused mesh-lean estimate. All 10 Node + 6 browser pass.
+- 19 Dec: owner's Quest test (old full knee): FPS 64 with the knee hidden in the box, 67 shown (so the box copy costs
+  little); Kn33-box (139k triangles) shows FPS 71. Owner OK to also lighten the MCL (21,600 -> 3,184), LCL (9,600 -> 2,230)
+  and patellar tendon (43,740 -> 3,484): outside the capsule, never seen by the scope. Knee now 356,172 triangles (−31 %),
+  knee.glb 0.59 MB. Ligamentum mucosum 34.1 -> 34.4 mm (fat pad follows the tendon). All tests pass. PR to main opened.
+
 ## Next
 - Owner: test step 1 on the Quest (calibration, 3 positions, probe-on-meniscus buzz, FPS ≥ 72).
-- If FPS < 72: propose simplifying bone shafts / fibula / quad tendon, ASK first.
+- Owner: merge the PR, then check FPS on the Quest with the scope IN the joint (compare Kn33-box the same way). If still < 72, ideas (ASK first): Knee look HIDDEN in MR (the
+  see-through knee is drawn for both eyes as well as in the scope), lower scope picture size, or more lightening.
 - Step 2 (only after the owner says go): tear system + common tears (SPEC section A).
 
 ## Known problems / notes

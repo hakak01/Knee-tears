@@ -18,8 +18,8 @@ ok(Math.abs(n.mriFlexionDeg) < 20, `MRI flexion ${n.mriFlexionDeg}°`);
 ok(P.al[0] < 0 && P.am[0] > 0 && P.al[1] > 0 && P.am[1] > 0 && P.al[2] > 25 && P.am[2] > 25, 'AL lateral, AM medial, both above the joint line and in front');
 ok(n.alAmMM > 40 && n.alAmMM < 50, `AL–AM ${n.alAmMM} mm (v4.3: AL 1 cm lateral to the tendon, AM 1 cm medial)`);
 const total = Object.values(man.tris).reduce((s, x) => s + x, 0);
-ok(total === 515970 && Object.keys(man.tris).length === 16 && man.collision && Object.keys(man.collision.tris).length === 10,
-  `${total} triangles in 16 parts (full LVTIT detail, nothing simplified); collision copies: ${Object.keys(man.collision ? man.collision.tris : {}).length} parts`);
+ok(total === 356172 && man.lighter && man.lighter.fullTris === 515970 && Object.keys(man.tris).length === 16 && man.collision && Object.keys(man.collision.tris).length === 10,
+  `${total} triangles in 16 parts (full LVTIT detail except lighter fibula, quad tendon, MCL, LCL, patellar tendon, tibial shaft: owner OK); collision copies: ${Object.keys(man.collision ? man.collision.tris : {}).length} parts`);
 const raw = zlib.gunzipSync(fs.readFileSync(new URL('../models/knee/knee_sdf.bin', import.meta.url)));
 const sdf = parseSDF(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
 ok(sdf.fields.femur.dist(0, 0.06, 0.02) < -0.01 && sdf.fields.femur.dist(0, 0.06, 0) > 0 && sdf.fields.tibia.dist(0.018, -0.02, 0) < 0, 'femoral shaft 60 mm up sits 20 mm in front of J (behind it: outside); tibia field inside below the medial plateau');

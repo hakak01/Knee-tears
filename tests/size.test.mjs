@@ -101,7 +101,8 @@ ok(off < 0.6, `man size, 90°: portals = s × the true ones (within ${off.toFixe
 // v4.5: the leg holder holds the tibial SHAFT (legFrame), so the front of the tibia lies along the wall
 // knee-tears: oks008's frame +y IS the tibial shaft (build_oks008.mjs: shaftLeanDeg 0); shaftLean() reads its oblique cut end
 const lean = k1.man.numbers.shaftLeanDeg, raw = shaftLean(k1.parts.tibia.pos);
-ok(lean === 0 && raw < -5, `tibial shaft lean from the manifest ${f1(lean)}° (frame +y = shaft; the mesh estimate would read the cut end: ${f1(raw)}°)`);
+// (the mesh estimate read −8° on the full mesh; the lighter tibial shaft (build_oks008.mjs 5b) moves it, and the app does not use it)
+ok(lean === 0, `tibial shaft lean from the manifest ${f1(lean)}° (frame +y = shaft; the mesh estimate, not used, reads ${f1(raw)}°)`);
 // box holes cut for THIS knee: AL–AM = its own AL–AM, AM as much lower as its portal
 const hw = k1.man.numbers.alAmMM / 2000, hdy = (k1.man.portalsMM.al[1] - k1.man.portalsMM.am[1]) / 1000;
 const tib = legFrame(k1.man.tibia, lean), eye = [0, 1.3, 1], fr = boxFrame([-hw, 1, 0], [hw, 1 - hdy, 0], [-hw, 0.955, 0], eye);

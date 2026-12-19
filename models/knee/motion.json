@@ -1,6 +1,6 @@
 {
  "source": "oks003 robot motion (Kn33-box motion.json: Open Knee(s) oks003 joint_mechanics, CC BY-SA 3.0) fitted to Open Knee(s) oks008 bones (CC BY 4.0) by tools/parts/motion008.mjs",
- "date": "2026-12-18",
+ "date": "2026-12-19",
  "frame": "app knee frame (right knee, metres): femur as built -> posed; tibia fixed; q = [x,y,z,w], t = metres",
  "method": "oks003 femoral rotations + its FFC path (×1.168) about oks008's own FFC, after a 3.9° flexion fix; per row height + coronal tilt (max 3°) so both compartments just touch (deepest overlap 0.1 mm) + front-back shift so the contact centres follow oks003's (scaled). rotDeg / valgusDeg / laxity: oks003.",
  "ffc": {
