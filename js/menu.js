@@ -2,6 +2,8 @@
 // knee-tears step 2A: + a Tear page (js/tear.js): tear type, meniscus, location, No tear, Reset tear.
 // knee-tears step 2B: a third row of tear types on the Tear page (Flap, Horizontal, Complex); the rows below moved down.
 // knee-tears PM horn: Position page has 5 position buttons and a row for the PM horn position (flexion, turn-out, pie-crust).
+// knee-tears repair R1: + a Repair page after Tear (js/repair.js): stitches of the active tear, debug stitches, Tie, Remove
+// last stitch, warnings. 10 tabs now (narrower).
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -15,20 +17,22 @@ import { STOPS } from './tour.js';
 import { handWords } from './hands.js';
 import { KS, SIZES, sizeWord } from './kneescale.js';
 import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
+import { DEBUG_MM } from './repair.js';
+import { REPAIR } from './repairmath.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
 const B = (x, y, w, h, label, onPress, o = {}) => ({ type: 'button', x, y, w, h, label, onPress, size: 22, ...o });
 
 /** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorHere(), monitorText(),
- *  applyScope(), probeCal, shaft, tri, tour, parts, tear } */
+ *  applyScope(), probeCal, shaft, tri, tour, parts, tear, repair } */
 const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];   // next value of a button's list
 export function createMenu(a) {
   const { S, calib, box } = a;
   let tab = 'box';
-  // knee-tears step 2A: 9 tabs (+ Tear)
-  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['probe', 'Probe'], ['drill', 'Drill'],
-    ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 62, 16, 59, 52, name, () => setTab(id), { active: () => tab === id, size: 18 }));
+  // knee-tears step 2A: 9 tabs (+ Tear); repair R1: 10 tabs (+ Repair)
+  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['repair', 'Repair'], ['probe', 'Probe'],
+    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id, size: 14 }));
   // v4.1 Exit MR on every page: press twice within 3 s (a stray press must not end the session)
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
@@ -230,6 +234,27 @@ export function createMenu(a) {
     T(20, 824, 560, 44, 'Buzz = probe on the meniscus or a torn part; stronger while a torn part moves; one pulse when a bucket-handle or flap passes half way.',
       { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
   ];
+  // ---- Repair (knee-tears repair R1): the shared repair engine; needles come in R4 (inside-out) and R5 (outside-in) ----
+  const rp = a.repair, [aimLo, aimHi] = REPAIR.aimMM;
+  const repairPage = [
+    T(20, 84, 560, 40, 'Meniscal repair', { size: 30, weight: 700, color: '#ffffff' }),
+    T(20, 124, 560, 56, 'Step R1: the repair engine. The needles come later (R4 inside-out, R5 outside-in). Test it now with the debug stitches on a longitudinal tear.',
+      { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
+    T(20, 186, 560, 30, () => rp.statusLine(), { size: 20, color: COLORS.good }),
+    T(20, 220, 560, 136, () => rp.stitchLines(5).join('\n') || 'No stitches yet.', { size: 18, wrap: true, lineHeight: 26 }),
+    T(20, 360, 560, 80, () => rp.warnings().slice(0, 3).join('\n'), { size: 17, wrap: true, lineHeight: 22, color: '#ffb070' }),
+    B(20, 446, 275, 56, 'Debug: 3 stitches', () => rp.debug(), { size: 21 }),
+    B(305, 446, 275, 56, () => `Debug spacing ${rp.debugMM} mm`, () => { rp.debugMM = next(DEBUG_MM, rp.debugMM); }, { size: 21 }),
+    B(20, 510, 130, 56, 'Tie', () => rp.tie(), { disabled: () => !rp.untied, size: 21 }),
+    B(160, 510, 230, 56, 'Remove last stitch', () => rp.removeLast(), { disabled: () => !rp.stitches.length && !rp.passes.length, size: 20 }),
+    B(400, 510, 180, 56, 'Reset tear', () => a.tear.reset(), { disabled: () => !a.tear.active, size: 20 }),
+    T(20, 574, 560, 66, () => rp.msg, { size: 18, wrap: true, lineHeight: 22, color: '#ffe08a' }),
+    T(20, 644, 560, 180, `A tied stitch holds the tear closed ${REPAIR.holdMM} mm along it on each side; aim ${aimLo}–${aimHi} mm apart (Chahla 2016; Menge 2016). `
+      + 'Pull the inner part with the probe: it stays closed where held and still opens between stitches more than 5 mm apart. '
+      + 'Vertical = one upper + one lower bite within 2 mm; horizontal = both on one surface; else oblique. Bites = mm from the tear (inner part / rim). '
+      + 'Capsule exit is approximate. Reset tear or a new tear removes the stitches.', { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
+    T(20, 828, 560, 44, 'Buzz (from R4): only while a needle tip is inside the meniscus.', { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
+  ];
   // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----
   const tr = a.tri, ts = () => S.settings.tri, tl = () => tr.liveText();
   const drillPage = [
@@ -268,7 +293,7 @@ export function createMenu(a) {
     B(305, 792, 275, 52, () => `Hold ${to().holdS} s · centre ±${to().coneDeg}°`, () => { to().holdS = to().holdS === 1 ? 2 : 1; S.changed(); }, { size: 20 }),
   ];
   const pages = { rod: [...tabs(), ...rod, ...common()], box: [...tabs(), ...boxPage, ...common()], scope: [...tabs(), ...scopePage, ...common()],
-    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
+    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
     drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()] };
   // texts are written for the normal setup (scope RIGHT, probe LEFT); the panel swaps the words when the hands are swapped
   const panel = new Panel({ width: W / PX_PER_M, height: H / PX_PER_M, pxPerM: PX_PER_M, items: pages[tab], words: handWords(S.settings) });

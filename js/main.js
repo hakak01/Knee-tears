@@ -39,10 +39,11 @@ import { ShaftCal } from './shaftcal.js';
 import { Triangulation } from './tri.js';
 import { Tour } from './tour.js';
 import { Tear } from './tear.js';
+import { Repair } from './repair.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.3.1';   // knee-tears build step 2B (+ flap, horizontal cleavage, complex / degenerative tears) + PM horn position
+export const APP_VERSION = '0.4.0';   // knee-tears repair R1 (shared repair engine: passes, stitches, tie; Repair page) after step 2B + PM horn
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -127,8 +128,11 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
 const parts = new KneeParts(knee);              // this knee with the interface the copied files expect
 // knee-tears step 2A: the meniscal tear shown now (Tear page). It replaces a meniscus mesh (room + scope copy), moves the torn
 // part on top of the meniscus slide (knee.menHook), and gives the probe the torn menisci (parts.menTouch).
-const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle / flap past half way: one pulse
+const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); },   // handle / flap past half way: one pulse
+  onReset: () => repair.clear('Reset tear: stitches removed.'), onChange: () => repair.sync() });
 parts.tear = tear;
+// knee-tears repair R1: needle passes, stitches and ties on the active tear (Repair page); sutures in the room + scope picture
+const repair = new Repair({ knee, parts, tear });
 knee.menHook = (key, arr) => tear.onSlid(key, arr);
 const scope = new Scope({ renderer, scene, rod });   // camera + light at the rod tip, picture on the OR monitor
 scope.onTouch = () => {};                       // knee-tears: no buzz when the lens is held off bone (meniscus only)
@@ -190,7 +194,7 @@ const tipText = () => {
   return d === null ? 'Rod tip: knee not placed yet' : d >= 0 ? `Rod tip to bone / cartilage: ${(d * 1000).toFixed(1)} mm` : `Rod tip INSIDE bone by ${(-d * 1000).toFixed(1)} mm`;
 };
 const menu = createMenu({ S, calib, box, knee, tipText, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
-  probeCal, shaft, tri, tour, parts, tear, swapHands: () => swapHandsNow(),
+  probeCal, shaft, tri, tour, parts, tear, repair, swapHands: () => swapHandsNow(),
   monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
   cycleLook: () => { const L = ['solid', 'see', 'off']; S.settings.kneeLook = L[(L.indexOf(S.settings.kneeLook) + 1) % 3]; S.changed(); } });
@@ -416,6 +420,7 @@ renderer.setAnimationLoop(time => {
     knee.apply(box.kneeT(), S.settings.kneeLook); // knee in the box (null until the box is calibrated)
     if (knee.place) kneeToScan.copy(knee.group.matrix).invert();
     tear.update(dt, realProbeTip());             // knee-tears step 2A: the real probe tip takes / moves / lets go of a torn part
+    repair.update();                             // knee-tears repair R1: sutures follow the meniscus / torn part
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     scope.redEdge = box.redEdge();               // red edge of the scope picture while pushing
@@ -441,9 +446,10 @@ renderer.setAnimationLoop(time => {
     }
     menu.panel.draw();
   } else if (debug.tick(dt)) { debug.set('mode', 'Desktop view (drag to turn the knee)'); debug.show(); }
+  if (!renderer.xr.isPresenting) repair.update();   // knee-tears repair R1: desktop view too
   renderer.render(scene, camera);
 });
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow, tear };
+  swapHandsNow, tear, repair };

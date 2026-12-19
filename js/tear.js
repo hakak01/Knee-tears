@@ -37,7 +37,7 @@ export const LOC_NAME = { ant: 'anterior horn', body: 'body', post: 'posterior h
 const KEY = { m: 'meniscus_m', l: 'meniscus_l' };
 
 export class Tear {
-  /** c = { knee (js/knee.js), parts (js/kneeparts.js), onFlip(), onChange() } */
+  /** c = { knee (js/knee.js), parts (js/kneeparts.js), onFlip(), onChange(), onReset() (repair R1) } */
   constructor(c) {
     this.c = c; this.knee = c.knee; this.parts = c.parts;
     this.list = null;              // models/knee/tears.json
@@ -135,6 +135,7 @@ export class Tear {
   /** Back to the tear's start: lips closed, fragment in place, bucket-handle in place (or in the notch if displaced). */
   reset() {
     if (!this.cur) return;
+    if (this.c.onReset) this.c.onReset();                 // knee-tears repair R1: Reset tear clears the stitches (js/repair.js)
     this.st = { state: this.cur.model.rest.slice(), take: null, speed: 0 };
     this.apply(true);
   }
