@@ -1,6 +1,7 @@
 // knee-tears: build the knee from Open Knee(s) specimen oks008 (RIGHT knee, male, 40 y), smoothed surfaces (*LVTIT*.stl).
 // Adapted from Kn33-box tools/parts/trueknee.mjs (oks003). Differences: NO mirroring (oks008 is already a right knee), full
-// LVTIT detail for what is shown EXCEPT lighter copies of the fibula, quadriceps tendon and tibial shaft (step 5b, owner OK), 16 parts (+ fibula, quadriceps tendon), and separate simplified
+// LVTIT detail for what is shown EXCEPT lighter copies of the fibula, quadriceps tendon, MCL, LCL, patellar tendon and tibial shaft
+// (step 5b, owner OK), 16 parts (+ fibula, quadriceps tendon), and separate simplified
 // INVISIBLE collision copies (bone + cartilage, menisci) from which the distance fields are made.
 // Steps: read the STLs (mm, MRI frame of oks008: +x lateral, +y anterior, +z proximal) -> ONE rigid move into the app frame
 // (all parts together: they stay registered) -> portal points -> files:
@@ -145,13 +146,14 @@ for (const k of COLLIDE) {
 }
 
 // ---------- 5b. knee-tears (owner OK, 18 Dec 2026, FPS 50–60 on the Quest): lighter SHOWN copies of parts never seen up
-// close: the whole fibula and quadriceps tendon, and the tibial SHAFT only (femur: see below). The joint ends (everything the
+// close: the whole fibula, quadriceps tendon, MCL, LCL, patellar tendon, and the tibial SHAFT only (femur: see below). The joint ends (everything the
 // scope sees: the whole femur, the plateau and its rim, the tubercle down to 30 mm below the joint line) keep every triangle.
 // A shaft triangle = all 3 corners past the cut height; it is simplified with its border locked, so it joins the untouched
 // joint end at the same vertices (no crack). Collision copies, SDF, portals and axes use the full meshes (M).
 const SHOWN_ERR_MM = 0.05;                                  // lighter copies: at most this far from the real surface
 const LIGHT = {                                            // part -> keep full detail where keep(y mm) is true
   fibula: () => false, quadriceps_tendon: () => false,
+  mcl: () => false, lcl: () => false, patellar_tendon: () => false,   // outside the capsule: the scope never sees them (owner OK 19 Dec)
   // femur: NOT lightened. The scan ends 111.8 mm up, only ~11 mm above the pouch top (patella top 60.5 + 40 mm): ~2,000
   // triangles at most, not worth any risk in the pouch.
   tibia: y => y > -30,                                      // 30 mm below the joint line and up
@@ -239,7 +241,7 @@ const man = {
   mriFrame: { mirrorX: false, J: J.map(v => +v.toFixed(6)), X: X.map(v => +v.toFixed(9)), Y: Y.map(v => +v.toFixed(9)), Z: Z.map(v => +v.toFixed(9)) },
   portalsMM: portals, portalRule: PORTAL, numbers, tris, openEdges: closed,
   lighter: { maxErrMM: SHOWN_ERR_MM, fullTris: Object.values(fullTris).reduce((a, b) => a + b, 0), parts: lightInfo,
-    note: 'shown copies of the fibula, quadriceps tendon and the tibial shaft below -30 mm (femur and joint untouched); owner OK 18 Dec 2026' },
+    note: 'shown copies of the fibula, quadriceps tendon, MCL, LCL, patellar tendon and the tibial shaft below -30 mm (femur and joint untouched); owner OK 18-19 Dec 2026' },
   glb: { file: 'knee.glb', bytes: glbBytes, parts: Object.keys(PARTS) },
   collision: { file: 'collision.glb', bytes: colBytes, maxErrMM: COLLIDE_ERR_MM, errMM: collideErr, tris: ctris, note: 'invisible; only for the distance fields' },
   sdf: { file: 'knee_sdf.bin', bytes: gz.length, fields: fields.map(f => ({ key: f.key, parts: f.parts })),
