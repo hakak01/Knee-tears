@@ -164,13 +164,50 @@
   `tests/v2b.test.cjs` now waits 800 ms before its reload (settings save 300 ms after a change; it reloaded too early).
   All 13 Node tests and all 11 browser tests pass (19 Dec 2026).
 
+### Repair R3 (19 Dec 2026): danger structures, posterior incision, spoon, assistant view (SPEC "R3")
+- APPROXIMATE anatomy (from cadaver studies; Open Knee(s) has no nerves / vessels / muscles); said so on the Knee and Repair
+  pages. `tools/parts/danger.mjs` (part of `npm run build`, ~3 s) -> `models/knee/danger.json` (77 kB): 16 structures as
+  centre lines placed by angle round the leg, height and depth under the made-up skin: nerves (yellow, 2-3 mm: saphenous
+  nerve + 3 posteromedial branches leaving it 42 mm above to 20 mm below the joint line (Patterson 2019: +53 to −30 mm),
+  common peroneal nerve behind the biceps, tibial nerve), vessels (5-7 mm: great saphenous vein, popliteal artery (red) and
+  vein (blue)), muscles / tendons as flat bands (sartorius, gracilis, semimembranosus, medial and lateral gastrocnemius,
+  ITB, biceps). Kept ≥ 1 mm inside the skin, off the bones, and nerves / vessels ≥ 3.5 mm off the posterior capsule (room
+  for the spoon). Also a posterior capsule patch (joint-cavity wall + 2 mm, 95° to 265° round the back, y −14 to +26 mm).
+- They bend with the knee like the skin (`js/dangermath.js` poseDanger: skin weights, dual quaternion) and glide back with
+  flexion (up to 10°, an ASSUMPTION tuned so the needle-exit distances match Atbasi at 90°); once the knee has arrived they
+  are pushed off the bones and pulled inside the skin (~30 ms Node). Room view + assistant view only, never the scope.
+- Needle exit to nerve (needle from the opposite portal through a posterior horn tear; trunk distance from the capsule
+  exit), model vs Atbasi 2019 cadaver: medial (saphenous) 18.1 vs 17.3 mm at 90°, 13.5 vs 13.7 mm in extension; lateral
+  (common peroneal) 11.3 vs 11 mm at 90°, 8.5 vs 8 mm in extension. All within ±5 mm; more room at 90° as Atbasi.
+- Repair page (bottom half): Incision off / Medial / Lateral, Spoon IN / out, Danger shown / hidden, Back − / Back + / Up − /
+  Up + (5 mm steps; back 0-40 mm behind the MCL / LCL, up −20 to +20 mm from the joint line), incision text, where to work,
+  Assistant view ON / off, nearest structure. Defaults (Chahla 2016): medial 10 mm behind the MCL, 5 mm up (oblique,
+  adductor tubercle -> posteromedial tibia: ends ~2 cm below the joint line); lateral 5 mm behind the LCL on the joint line
+  (along the back of the ITB toward Gerdy). 50 mm long, opens 9 mm in the skin (skin shader cut, red edge). Warnings:
+  medial "too far back" when within 10 mm of the saphenous nerve / branches / vein (from 20 mm behind the MCL); lateral
+  "near the common peroneal nerve" within 10 mm (from 20 mm behind the LCL). Saved in `settings.repair`.
+- Spoon: a malleable retractor (30 × 40 mm) lying 1 mm on the posterior capsule under the wound (slid 20° further back);
+  a needle that meets it stops (`analysePass` env.spoon; js/repairmath.js `outside`). Debug stitches through the posterior
+  horn: 6/6 stop on it (medial and lateral), stopped needles ≥ 1.3 mm from any nerve / vessel; spoon out: they reach
+  the skin and pass through the saphenous structures. Needles outside the meniscus drawn as thin steel rods.
+- Assistant view: a small picture (320 px) beside the scope picture on the OR monitor looking into the wound (spoon,
+  capsule, structures, needles) + nearest danger structure and distance; red "NEEDLE TOUCHES the ..." when one touches.
+- Tie: knot warning when the incision is too far back or the spoon is out and a needle passed near the sartorius /
+  saphenous vein / branch (lateral: common peroneal nerve / biceps).
+- Tests: new `tests/danger.test.mjs` (file, sizes, Patterson branches, 5 positions inside skin / off bone, Atbasi, incisions,
+  warnings, spoon stops, knot) and browser `tests/vr3.test.cjs` (Repair page buttons, structures not in the scope, incision
+  opens the skin, sliders, spoon in / out, knot warning, assistant board + picture, lateral, kept after reload).
+  Calibration, holes, knee positions, scope code, tear meshes untouched. APP_VERSION 0.6.0.
+
 ## Next
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
   incisions on the holes, FPS with the skin shown. Judge the skin's length (cut ends) and the look at 90° (crease behind).
 - Owner: print docs/box_template.pdf (100 %), build the smaller box, recalibrate (Box page). Tell me the hole size you cut.
 - oks008 MRI skin (SPEC R2 option 1): simtk.org is blocked in this session. If the owner wants it: download the oks008 MRI
   from the Open Knee(s) project on simtk.org (oks008 "MRI" image files) and upload them; then rebuild the skin from it.
-- R3 (only after the owner says go): posterior incisions + danger structures. Then R4-R6, one per session, before step 3.
+- Owner: test R3 on the Quest (see "How to test" in the session reply): incision medial / lateral, sliders, spoon, assistant
+  view, debug stitches on a posterior horn tear with the spoon in / out, FPS with the structures shown.
+- R4 (only after the owner says go): inside-out needles. Then R5-R6, one per session, before step 3.
 - Owner: test R1 on the Quest (if not done): debug stitches, both spacings, pull with the probe, sutures in the scope picture.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
@@ -216,3 +253,10 @@
 - Repair R1: no needle yet (R4 / R5), so warnings are on the Repair page only (scope-picture warnings come with the needles);
   stitches are not saved across a reload; the knot over the capsule is not drawn (outside the joint). The suture tube can
   pinch a little where it turns sharply (bite, free edge).
+- Repair R3: the danger structures are APPROXIMATE (placed by hand from cadaver studies round a made-up skin). The flexion
+  glide (10°) is an assumption tuned to Atbasi's 90° numbers. The made-up back-of-knee skin is thin (capsule to skin 3-10
+  mm), so structures are close to the capsule; at 90° / figure-of-4 some muscle bands press up to ~2 mm onto bone.
+- Repair R3: the spoon is fixed to the tibia (as built) and follows the capsule patch; one needle that leaves the capsule
+  only ~3 mm under the skin may pass its edge. Capsule = joint-cavity wall + 2 mm (approximate, as R1).
+- Repair R3: the assistant view renders every 2nd frame (320 px, extra draw calls): check FPS on the Quest with an incision
+  open; turn it off on the Repair page if FPS drops.

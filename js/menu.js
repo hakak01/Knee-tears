@@ -6,6 +6,8 @@
 // last stitch, warnings. 10 tabs now (narrower).
 // knee-tears repair R2: Knee page: Knee look / Skin (shown, see-through, hidden) / Prepped + draped buttons, skin tone, skin
 // note; the page's rows moved up to make room.
+// knee-tears repair R3: Repair page: posterior incision (Medial / Lateral, back / up), spoon in / out, danger structures shown,
+// assistant view; Knee page: the danger structures are approximate.
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -20,7 +22,7 @@ import { handWords } from './hands.js';
 import { KS, SIZES, sizeWord } from './kneescale.js';
 import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
 import { DEBUG_MM } from './repair.js';
-import { REPAIR } from './repairmath.js';
+import { STEPS as DSTEPS } from './dangermath.js';
 import { SKIN_LOOKS, SKIN_LOOK_NAME, TONE_NAME } from './skin.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
@@ -114,9 +116,12 @@ export function createMenu(a) {
     B(20, 704, 180, 52, () => `Soft tissue: ${S.settings.soft.on ? 'ON' : 'off'}`, () => { S.settings.soft.on = !S.settings.soft.on; S.changed(); }),
     B(210, 704, 180, 52, () => `Push ${S.settings.soft.pushMM} mm`, () => { S.settings.soft.pushMM = next([2, 3, 4], S.settings.soft.pushMM); S.changed(); }),
     B(400, 704, 180, 52, () => `Spring ${S.settings.soft.springS} s`, () => { S.settings.soft.springS = next([0.3, 0.6, 1.2], S.settings.soft.springS); S.changed(); }),
-    T(20, 764, 560, 100, () => { const i = a.parts.soft.info; return !i ? 'Soft tissue not loaded.' :
+    T(20, 762, 560, 68, () => { const i = a.parts.soft.info; return !i ? 'Soft tissue not loaded.' :
       `The scope pushes tissue ${S.settings.soft.pushMM} mm aside; it springs back. Lens in tissue = pink (fat pad: yellow) picture. ` +
-      `Plica ${i.plica.lengthMM} mm long · ${i.parts.length} parts, ${(i.triangles / 1000).toFixed(0)}k triangles.`; }, { size: 19, wrap: true, color: '#8fb0b8' }),
+      `Plica ${i.plica.lengthMM} mm long · ${i.parts.length} parts, ${(i.triangles / 1000).toFixed(0)}k triangles.`; }, { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
+    // knee-tears repair R3 (SPEC): the danger structures are approximate
+    T(20, 832, 560, 40, 'Nerves, vessels, muscles (Repair page) are APPROXIMATE: placed from cadaver studies; Open Knee(s) has none.',
+      { size: 15, wrap: true, color: '#ffb070', lineHeight: 19 }),
   ];
   // ---- Scope: lens, light post, picture, monitor; contact stop ----
   const sc = () => S.settings.scope, bc = () => S.settings.box.contact, set = f => () => { f(); a.applyScope(); };
@@ -244,25 +249,35 @@ export function createMenu(a) {
       { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
   ];
   // ---- Repair (knee-tears repair R1): the shared repair engine; needles come in R4 (inside-out) and R5 (outside-in) ----
-  const rp = a.repair, [aimLo, aimHi] = REPAIR.aimMM;
+  const rp = a.repair, rs = () => S.settings.repair;
   const repairPage = [
     T(20, 84, 560, 40, 'Meniscal repair', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 124, 560, 56, 'Step R1: the repair engine. The needles come later (R4 inside-out, R5 outside-in). Test it now with the debug stitches on a longitudinal tear.',
-      { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
-    T(20, 186, 560, 30, () => rp.statusLine(), { size: 20, color: COLORS.good }),
-    T(20, 220, 560, 136, () => rp.stitchLines(5).join('\n') || 'No stitches yet.', { size: 18, wrap: true, lineHeight: 26 }),
-    T(20, 360, 560, 80, () => rp.warnings().slice(0, 3).join('\n'), { size: 17, wrap: true, lineHeight: 22, color: '#ffb070' }),
-    B(20, 446, 275, 56, 'Debug: 3 stitches', () => rp.debug(), { size: 21 }),
-    B(305, 446, 275, 56, () => `Debug spacing ${rp.debugMM} mm`, () => { rp.debugMM = next(DEBUG_MM, rp.debugMM); }, { size: 21 }),
-    B(20, 510, 130, 56, 'Tie', () => rp.tie(), { disabled: () => !rp.untied, size: 21 }),
-    B(160, 510, 230, 56, 'Remove last stitch', () => rp.removeLast(), { disabled: () => !rp.stitches.length && !rp.passes.length, size: 20 }),
-    B(400, 510, 180, 56, 'Reset tear', () => a.tear.reset(), { disabled: () => !a.tear.active, size: 20 }),
-    T(20, 574, 560, 66, () => rp.msg, { size: 18, wrap: true, lineHeight: 22, color: '#ffe08a' }),
-    T(20, 644, 560, 180, `A tied stitch holds the tear closed ${REPAIR.holdMM} mm along it on each side; aim ${aimLo}–${aimHi} mm apart (Chahla 2016; Menge 2016). `
-      + 'Pull the inner part with the probe: it stays closed where held and still opens between stitches more than 5 mm apart. '
-      + 'Vertical = one upper + one lower bite within 2 mm; horizontal = both on one surface; else oblique. Bites = mm from the tear (inner part / rim). '
-      + 'Capsule exit is approximate. Reset tear or a new tear removes the stitches.', { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
-    T(20, 828, 560, 44, 'Buzz (from R4): only while a needle tip is inside the meniscus.', { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
+    T(20, 124, 560, 44, 'R3: posterior incision, spoon and danger structures (approximate). Needles come in R4 (inside-out) / R5. Try the debug stitches.',
+      { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
+    T(20, 170, 560, 28, () => rp.statusLine(), { size: 20, color: COLORS.good }),
+    T(20, 200, 560, 104, () => rp.stitchLines(4).join('\n') || 'No stitches yet.', { size: 18, wrap: true, lineHeight: 26 }),
+    T(20, 306, 560, 68, () => rp.warnings().slice(0, 3).join('\n'), { size: 17, wrap: true, lineHeight: 22, color: () => (/touches/i.test(rp.warnings()[0] || '') ? '#ff6b6b' : '#ffb070') }),
+    B(20, 378, 275, 50, 'Debug: 3 stitches', () => rp.debug(), { size: 21 }),
+    B(305, 378, 275, 50, () => `Debug spacing ${rp.debugMM} mm`, () => { rp.debugMM = next(DEBUG_MM, rp.debugMM); }, { size: 21 }),
+    B(20, 434, 130, 50, 'Tie', () => rp.tie(), { disabled: () => !rp.untied, size: 21 }),
+    B(160, 434, 230, 50, 'Remove last stitch', () => rp.removeLast(), { disabled: () => !rp.stitches.length && !rp.passes.length, size: 20 }),
+    B(400, 434, 180, 50, 'Reset tear', () => a.tear.reset(), { disabled: () => !a.tear.active, size: 20 }),
+    T(20, 490, 560, 46, () => rp.msg, { size: 17, wrap: true, lineHeight: 21, color: '#ffe08a' }),
+    // knee-tears repair R3: posterior incision (Medial / Lateral, back / up), spoon, danger structures, assistant view
+    T(20, 540, 560, 28, 'Posterior incision', { size: 21, weight: 700, color: '#ffffff' }),
+    B(20, 570, 180, 50, () => `Incision: ${{ off: 'off', medial: 'Medial', lateral: 'Lateral' }[rs().side]}`, () => { rs().side = next(['off', 'medial', 'lateral'], rs().side); S.changed(); }, { size: 19 }),
+    B(210, 570, 180, 50, () => `Spoon ${rs().spoon ? 'IN' : 'out'}`, () => { rs().spoon = !rs().spoon; S.changed(); }, { size: 20, disabled: () => rs().side === 'off' }),
+    B(400, 570, 180, 50, () => `Danger ${rs().danger ? 'shown' : 'hidden'}`, () => { rs().danger = !rs().danger; S.changed(); }, { size: 19 }),
+    ...[['Back −', 'backMM', -1], ['Back +', 'backMM', 1], ['Up −', 'upMM', -1], ['Up +', 'upMM', 1]].map(([label, k, d], i) =>
+      B(20 + i * 142, 626, 132, 46, label, () => { const v = rs()[rs().side], [lo, hi] = DSTEPS[k]; v[k] = Math.max(lo, Math.min(hi, v[k] + d * DSTEPS.step)); S.changed(); },
+        { size: 20, disabled: () => rs().side === 'off' })),
+    T(20, 678, 560, 46, () => (a.danger ? a.danger.incisionText() : ''), { size: 17, wrap: true, lineHeight: 21, color: COLORS.info }),
+    T(20, 726, 560, 44, () => (a.danger ? a.danger.intervalText() : ''), { size: 16, wrap: true, lineHeight: 20, color: '#8fb0b8' }),
+    B(20, 774, 230, 46, () => `Assistant view ${rs().assist ? 'ON' : 'off'}`, () => { rs().assist = !rs().assist; S.changed(); }, { size: 19 }),
+    T(260, 774, 320, 46, () => { const t = a.danger ? a.danger.nearestText(rp) : { text: '' }; return t.text || 'Beside the scope picture: looks into the wound.'; },
+      { size: 16, wrap: true, lineHeight: 20, color: () => (a.danger && a.danger.nearestText(rp).red ? '#ff6b6b' : '#8fb0b8') }),
+    T(20, 826, 560, 46, 'Danger structures are APPROXIMATE (cadaver studies, not Open Knee(s)). Spoon in = a needle stops on it. Buzz (from R4): needle tip in the meniscus.',
+      { size: 15, wrap: true, color: '#8fb0b8', lineHeight: 19 }),
   ];
   // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----
   const tr = a.tri, ts = () => S.settings.tri, tl = () => tr.liveText();

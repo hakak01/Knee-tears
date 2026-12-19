@@ -14,7 +14,11 @@
   (soft.glb, soft.json, soft_cavity.bin, tools/parts/soft.mjs: synovium, fat pad, plica, ligamentum mucosum are modelled
   shapes, not scanned). knee-tears repair R2: a skin built round these surfaces (skin.glb, skin.json,
   tools/parts/skin.mjs: a modelled envelope, not the scanned skin) and the box template (docs/box_template.pdf, made from the
-  joint cavity and the knee placement by tools/template/box.mjs).
+  joint cavity and the knee placement by tools/template/box.mjs). knee-tears repair R3: APPROXIMATE danger structures
+  (danger.json, tools/parts/danger.mjs: nerves, vessels, muscles and tendons drawn as tubes / bands placed round these
+  surfaces from cadaver studies, not scanned; Open Knee(s) has none): Atbasi Z et al. Ulus Travma Acil Cerrahi Derg
+  2019 (doi:10.14744/tjtes.2019.UTD-99690; needle exit to nerve distances); Patterson DC et al. Knee 2019 "No safe zone"
+  (doi:10.1016/j.knee.2019.02.010; saphenous branches); Chahla J et al. 2016 (inside-out repair approaches).
 
 ## Knee motion (models/knee/motion.json)
 Derived from the **Open Knee(s) oks003** joint mechanics data (passive flexion 0–90°, simVITRO robot; laxity limits from

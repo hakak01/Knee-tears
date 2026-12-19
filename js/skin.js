@@ -9,6 +9,7 @@
 //   bones, over the real box) / see-through / hidden; plain skin (3 tones) or "prepped and draped" (iodine-stained skin,
 //   blue drapes over the thigh and leg ends); the wound edges of the incisions are always red.
 // - hit(a, b): first crossing of a knee-frame segment with the skin (repair passes: skin exit, js/repairmath.js).
+// - repair R3: setCut(fn) opens an incision (js/danger.js): per point 'cut' (> 0 = cut away, then a red wound edge).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { settings } from './settings.js';
@@ -93,6 +94,14 @@ export class Skin {
     g.computeVertexNormals(); g.computeBoundingSphere();
     const map = normalTexture('skin'); map.repeat.set(16, 9.5);
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, normalMap: map, normalScale: new THREE.Vector2(0.35, 0.35) });
+    // repair R3: the posterior incision (js/danger.js setCut): points with cut > 0 are cut away, a red edge round the wound
+    g.setAttribute('cut', new THREE.BufferAttribute(new Float32Array(n).fill(-1), 1));
+    this.mat.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute float cut;\nvarying float vCut;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCut = cut;');
+      sh.fragmentShader = 'varying float vCut;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n  if (vCut > 0.0) discard;\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.07, 0.06), smoothstep(-0.3, 0.0, vCut));');
+    };
+    this.mat.customProgramCacheKey = () => 'skin-cut';
     this.mesh = new THREE.Mesh(g, this.mat);
     this.mesh.name = 'skin'; this.mesh.renderOrder = -1;   // drawn first: what it hides costs little
     this.mesh.frustumCulled = false;
@@ -206,6 +215,16 @@ export class Skin {
     this.group.visible = on;
     if (on) { this.group.matrix.copy(knee.group.matrix); this.group.matrixWorldNeedsUpdate = true; }
     return on && st.look === 'shown';
+  }
+
+  /** repair R3: open an incision. fn(rest point) -> > 0 cut away, ≤ 0 kept (0 = the wound edge, red), or null = closed. */
+  setCut(fn) {
+    if (!this.mesh) return;
+    const a = this.mesh.geometry.attributes.cut, R = this.rest;
+    let n = 0;
+    for (let i = 0; i < this.kind.length; i++) { const v = fn && this.kind[i] === KIND.skin ? fn([R[3 * i], R[3 * i + 1], R[3 * i + 2]]) : -1; a.array[i] = v; if (v > 0) n++; }
+    a.needsUpdate = true;
+    this.cutN = n;
   }
 
   /** First crossing of the knee-frame segment a -> b (m) with the skin as posed: { t, p } or null. */
