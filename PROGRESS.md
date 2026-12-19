@@ -98,9 +98,37 @@
   +5°, stick, pie-crust, turn-out, kept after reload); phase2 test: stick press now passes PM horn before 90°.
   All 11 Node + 9 browser tests pass. Calibration, box holes of the other positions, tears, scope code untouched.
 
+### Repair R1 (19 Dec 2026): shared repair engine (SPEC "Repair module" R1)
+- `js/repairmath.js` (maths, Node-tested) + `js/repair.js` (in the app). A needle pass = a path of points (knee frame); the
+  engine walks it (0.2 mm steps) through the tear-aware meniscus distance and records: where it enters / leaves the meniscus,
+  the surface entered (upper = femoral, lower = tibial, or edge), whether it crosses the tear (through the inner part AND the
+  rim; radial: through both lips), the bite on each side (mm from the tear), the angle to the tear line (90 = straight
+  across), the capsule exit (where it passes the joint-cavity wall + 2 mm; approximate) and skin exit (empty until R2).
+- Stitch = 2 passes: vertical (one upper + one lower within 2 mm along the tear), horizontal (both on one surface), else
+  oblique; a stitch holds only if both passes cross the tear. Spacing to the neighbours shown, aim 3–5 mm (Chahla 2016;
+  Menge 2016). Tie = all untied stitches: tissue within 2.5 mm along the tear of a tied stitch is held closed (then free again
+  over 0.5 mm, so the mesh does not crack); the probe cannot take held tissue, but still lifts the parts between stitches that
+  are > 5 mm apart. A tied bucket-handle springs back instead of flipping into the notch. Bucket-handle passes count only when
+  it is reduced. Stitches belong to the active tear: Reset tear, a new tear or No tear removes them.
+- Sutures: thin blue tubes (2-0, 0.3 mm) drawn in the room knee and in the scope picture. Each suture point follows the
+  nearest meniscus vertex on its side of the tear (slides with flexion; an untied suture stretches across an opened tear).
+  Vertical stitch: the loop between the upper and lower bites wraps round the inner part's free edge.
+- Haptics ready for R4 / R5: buzz only while a needle tip is inside the meniscus and moving (not wired yet: no needle).
+- Repair tab (after Tear; the 10 tabs are narrower, 14 px labels): status, stitch list (kind, tied, bites, angle, spacing),
+  live warnings (spacing outside 3–5 mm, pass misses the tear, bucket out of place), Debug: 3 stitches (3 vertical stitches
+  across the middle of a longitudinal tear or a bucket-handle in place, tied), Debug spacing 4 / 6 / 8 mm, Tie, Remove last
+  stitch, Reset tear.
+- Debug stitch numbers (all 12 longitudinal / bucket-handle tears): inner bite 3.0 mm, rim bite 1.4–3.8 mm, 90°, 4.5–8 mm of
+  meniscus per pass, capsule exit 6–20 mm past the meniscus.
+- `js/tearmath.js`: the hold (`m.hold`); without stitches everything is as before (tear test unchanged, 333/333).
+- Tests: new `tests/repair.test.mjs` (178 checks) and browser `tests/vr1.test.cjs` (tabs / page fit, debug stitches, sutures in
+  room + scope, hold vs probe drag at 4 and 8 mm, remove / reset / new tear, bucket displaced vs in place, radial pass, buzz).
+  All 12 Node + 10 browser tests pass. Calibration, holes, knee positions, scope code, tear meshes untouched.
+
 ## Next
-- R1 (only after the owner says go): shared repair engine (SPEC "Repair module": needle passes, stitches,
-  tie; js/repairmath.js + js/repair.js). R1-R6 come before step 3, one step per session.
+- Owner: test R1 on the Quest (see "How to test" in the session reply): debug stitches on a longitudinal tear and a
+  bucket-handle, both spacings, pull with the probe, sutures in the scope picture, FPS.
+- R2 (only after the owner says go): skin + smaller box (1:1 template). Then R3-R6, one per session, before step 3.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
 - Owner: test steps 2A + 2B on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while
@@ -132,3 +160,8 @@
 - Horizontal: with the split closed its torn faces lie inside the meniscus (the touch sees solid there except at the mouth,
   where the probe can enter). The leaf stop only checks ~16 points along the leaf (its highest when lifted).
 - `node tears.mjs plan` still draws only the 2A cut lines.
+- Repair R1: the capsule exit uses the soft-tissue joint cavity (js/soft.js), whose wall sits 4–8 mm beyond the meniscus rim
+  in this model (not a real capsule): capsule-exit distances are approximate (R3 danger-structure distances depend on it).
+- Repair R1: no needle yet (R4 / R5), so warnings are on the Repair page only (scope-picture warnings come with the needles);
+  stitches are not saved across a reload; the knot over the capsule is not drawn (outside the joint). The suture tube can
+  pinch a little where it turns sharply (bite, free edge).

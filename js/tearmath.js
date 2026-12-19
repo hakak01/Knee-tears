@@ -23,6 +23,9 @@
 //    the notch (push it back past half way and it reduces; pull it past half way and it falls into the notch).
 //    Step 2B: a flap settles like a bucket-handle (in its bed or flipped under); a horizontal leaf and complex clefts spring
 //    back. The horizontal leaf is taken only from inside the split (the tip at its mouth or under the leaf), not from on top.
+//  - knee-tears repair R1 (js/repairmath.js): m.hold = null or a -> 0..1, how much the tissue at along-tear place a is held
+//    closed by tied stitches (1 = held). Radial / longitudinal / bucket-handle only. Held tissue does not move (its share of the
+//    motion is 1 − hold, in 1/32 steps), the touch distance sees it closed, and the probe cannot take it. No hold = as before.
 
 export const DRAG = {
   takeM: 0.0015,       // the tip takes a torn part when it is this close to it (or inside it)
@@ -41,6 +44,10 @@ const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0
 const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 export const V = { sub, add, mul, dot, crs, nrm };
+// knee-tears repair R1: the share of the tear's motion left free at along-tear place a (1 − hold), in 1/32 steps (a few
+// fragment poses to cache, not one per vertex)
+const freeAt = (m, a) => (m.hold ? Math.round((1 - m.hold(a)) * 32) / 32 : 1);
+export { freeAt };
 
 /** Rotation matrix (row-major 3×3) about unit axis k by th radians. */
 function rotM(k, th) {
@@ -109,11 +116,11 @@ export const radialShift = (r, w, o) => (r.base + o) * r.gap * w;
 export function vertexOffset(m, state, p, wv, a, out = [0, 0, 0]) {
   if (m.bend || m.complex) { const q = m.bend ? bendMove(m.bend, state[0], p, wv, a) : complexMove(m.complex, state, p, wv, a, m.k); out[0] = q[0] - p[0]; out[1] = q[1] - p[1]; out[2] = q[2] - p[2]; return out; }
   if (m.radial) {
-    const side = wv > 0 ? 0 : 1, s = radialShift(m.radial, Math.abs(wv), state[side]) * (wv > 0 ? 1 : -1);
+    const side = wv > 0 ? 0 : 1, s = radialShift(m.radial, Math.abs(wv), state[side]) * (wv > 0 ? 1 : -1) * freeAt(m, a);   // repair R1: held = closed
     out[0] = m.radial.T[0] * s; out[1] = m.radial.T[1] * s; out[2] = m.radial.T[2] * s;
     return out;
   }
-  const q = fragMove(m, state[0], p, a, wv);
+  const q = fragMove(m, state[0] * freeAt(m, a), p, a, wv);   // repair R1: a held section stays in place
   out[0] = q[0] - p[0]; out[1] = q[1] - p[1]; out[2] = q[2] - p[2];
   return out;
 }
@@ -124,6 +131,10 @@ export function vertexOffset(m, state, p, wv, a, out = [0, 0, 0]) {
 export function fragPose(m, sig) {
   const F = m.frag;
   if (F.cur && F.cur.sig === sig && F.cur.stamp === F.stamp) return F.cur;
+  if (m.hold) {   // repair R1: held sections use other states (1/32 steps): keep a few poses
+    if (!F.poses || F.posesStamp !== F.stamp) { F.poses = new Map(); F.posesStamp = F.stamp; }
+    const c = F.poses.get(sig); if (c) return (F.cur = c);
+  }
   const bump = Math.sin(Math.PI * sig) * F.transit;
   const bins = F.bins.map(b => {
     const th = Math.hypot(...b.omega) * sig, R = th > 1e-12 ? rotM(nrm(b.omega), th) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -131,6 +142,7 @@ export function fragPose(m, sig) {
     return { R, h: b.cen, T };
   });
   F.cur = { sig, stamp: F.stamp, bins };
+  if (m.hold) { if (F.poses.size > 64) F.poses.clear(); F.poses.set(sig, F.cur); }
   return F.cur;
 }
 const binAt = (F, a) => { const x = (a - F.bins[0].a) / F.sp, i = Math.max(0, Math.min(F.bins.length - 2, Math.floor(x))); return { i, t: clamp01(x - i) }; };
@@ -164,6 +176,11 @@ export function fragLocal(m, p, hint = null) {
   }
   const e = sub(L[bk + 1], L[bk]), len = Math.hypot(...e) || 1, tu = mul(e, 1 / len), right = crs(n, tu);
   return { a: F.A[bk] + bt * len, g: F.orient * dot(sub(p, L[bk]), right) };
+}
+/** knee-tears repair R1: the fragment's cut line at along-tear place a: { p (point), t (unit tangent, growing a) }. */
+export function fragLineAt(m, a) {
+  const F = m.frag, L = F.line, i = Math.max(F.seg[0], Math.min(F.seg[1] - 1, segAt(F.A, a))), e = sub(L[i + 1], L[i]), len = Math.hypot(...e) || 1;
+  return { p: add(L[i], mul(e, (a - F.A[i]) / len)), t: mul(e, 1 / len) };
 }
 /** Index of the line segment holding along-line place a (binary search in the cumulative lengths A). */
 function segAt(A, a) { let lo = 0, hi = A.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (A[mid] <= a) lo = mid; else hi = mid; } return lo; }
@@ -231,12 +248,19 @@ export const fragW = (F, a) => { if (a <= F.a0 || a >= F.a1) return 0; const { i
  * Returns { d, part: '' | 'lip+' | 'lip-' | 'frag' (what is nearest), q (rest point of the nearest torn tissue), w }.
  */
 export function tearDist(m, state, p, men) {
-  if (m.radial) return radialDist(m.radial, state[0], state[1], p, men);
+  if (m.radial) {
+    if (!m.hold) return radialDist(m.radial, state[0], state[1], p, men);
+    // repair R1: tied stitches hold the lips closed here (both the rest gap and the probe's opening)
+    const f = freeAt(m, radialLocal(m.radial, p).a), res = radialDist(f < 1 ? { ...m.radial, gap: m.radial.gap * f } : m.radial, state[0], state[1], p, men);
+    if (res.w !== undefined) res.w *= f;   // held tissue cannot be taken by the probe
+    return res;
+  }
   if (m.bend) return bendDist(m, state[0], p, men);
   if (m.complex) return complexDist(m, state, p, men);
-  const F = m.frag, sig = state[0];
+  const F = m.frag;
   const near = inBox(F.box, p);
   if (!near) return { d: men(p), part: '' };
+  const f = m.hold ? freeAt(m, fragLocal(m, p).a) : 1, sig = state[0] * f;   // repair R1: a held section stays in place
   const main = Math.max(men(p), -fragRegion(m, p));
   if (F.reach && sig > 0) {   // far from every moved section (by more than the fragment reaches): the fragment is not nearer
     const P = fragPose(m, sig); let dc = Infinity;
@@ -244,7 +268,7 @@ export function tearDist(m, state, p, men) {
     if (Math.sqrt(dc) - F.reach > main) return { d: main, part: '' };
   }
   const pieceAt = (x, a) => Math.max(men(x), fragRegion(m, x, a)), u = fragUnmove(m, sig, p, pieceAt), piece = pieceAt(u.p, u.a);
-  return piece < main ? { d: piece, part: 'frag', q: u.p, w: fragW(F, u.a), a: u.a } : { d: main, part: '' };
+  return piece < main ? { d: piece, part: 'frag', q: u.p, w: fragW(F, u.a) * f, a: u.a } : { d: main, part: '' };
 }
 
 /** Radial tear (or one cleft of a complex tear): distance with the lips open by o0 (+ lip) and o1 (− lip). men = intact field. */
@@ -424,8 +448,8 @@ function complexDist(m, state, p, men) {
 export function pointAt(m, dof, x, q, a) {
   if (m.bend) return bendMove(m.bend, x, q, bendW(m.bend, q), a);
   if (m.complex) { const r = m.complex.clefts[dof >> 1], w = radialLocal(r, q).w, s = radialShift(r, w, x) * (dof & 1 ? -1 : 1); return add(q, mul(r.T, s)); }
-  if (m.radial) { const w = radialLocal(m.radial, q).w, s = radialShift(m.radial, w, x) * (dof === 0 ? 1 : -1); return add(q, mul(m.radial.T, s)); }
-  return fragMove(m, x, q, a, 1);
+  if (m.radial) { const L = radialLocal(m.radial, q), s = radialShift(m.radial, L.w, x) * (dof === 0 ? 1 : -1) * freeAt(m, L.a); return add(q, mul(m.radial.T, s)); }
+  return fragMove(m, x * freeAt(m, a), q, a, 1);   // repair R1: x * free share (held = stays)
 }
 
 /** Best state value (0..1) of `dof` so tissue point q comes nearest to target: { x, d (m, distance left) }. */
