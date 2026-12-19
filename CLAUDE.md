@@ -43,6 +43,12 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
 - `js/knee.js` (load, pose, menisci slide, ligaments / quad tendon follow), `js/kneeparts.js`, `js/kneemath.js`
   (portals, `PORTAL_EXT`), `js/posefit.js` / `posemath.js` / `kneemotion.js` / `kneepose.js` (positions, motion table),
   `js/sdf.js` (distance fields), `js/soft.js` / `softfollow.js` (soft tissue bends with the bones).
+- Knee positions: `js/kneepose.js` (animates between positions), `js/posefit.js` (`POSE_IDS` flex90 / ext / valgus / fig4 /
+  pmh, `poseParams`, `solvePose`, `PM`), `js/kneemotion.js` `stressedAt(motion, f, stress, erDeg, extraMM)`. **PM horn** (`pmh`,
+  owner request 19 Dec 2026): flexion `pose.pmFlexDeg` (10° start; PM −5° / +5° or left stick), valgus stress (`stressPct`),
+  tibia turned out `pose.erDeg` (0/5/10/15/20°; femur turned IN about +y through the middle of the two contact centres), MCL
+  pie-crust `pose.pieCrust` (+3 mm medial opening at full stress, Han 2020 / Erdem 2021); lateral condyle re-seated on the
+  tibia. Same holes as valgus (`boxmath.js siteFor`).
 - `js/scope.js` (scope picture + FPS line), `js/rod.js`, `js/probe.js`, `js/calibration.js` / `calibmath.js` /
   `shaftcal.js` (rod / probe calibration), `js/menu.js` / `panel.js` (in-VR panel; Knee page has the credit line).
 - Haptics: `js/contactmath.js` `pulseFor` / `meniscusBuzz`, `js/contact.js`, `js/boxmode.js` — vibration ONLY for the
@@ -62,7 +68,7 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
 - Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear>.test.mjs` (tear needs tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

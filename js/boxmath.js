@@ -289,11 +289,11 @@ export function lowOK(frame, belowM = LOW_BELOW_M, swap = false) {
   const L = frame && frame.holes[swap ? 'lam' : 'low'], A = frame && frame.holes[swap ? 'am' : 'al'];
   return !!(L && A && dist(L.p, sub(A.p, [0, belowM, 0])) <= LOW_TOL_M);
 }
-/** The site a knee position uses: extension / valgus on TOP + TOP-AM when both are cut, figure-of-4 on its LOW hole when
+/** The site a knee position uses: extension / valgus (knee-tears: and PM horn) on TOP + TOP-AM when both are cut, figure-of-4 on its LOW hole when
  *  that is in its place, everything else on AL + AM. */
 export function siteFor(id, frame, belowM = LOW_BELOW_M, swap = false) {
   if (!frame) return 'front';
-  if ((id === 'ext' || id === 'valgus') && frame.holes.top && frame.holes.tam) return 'top';
+  if ((id === 'ext' || id === 'valgus' || id === 'pmh') && frame.holes.top && frame.holes.tam) return 'top';   // knee-tears: + PM horn
   if (id === 'fig4' && lowOK(frame, belowM, swap)) return 'low';
   return 'front';
 }

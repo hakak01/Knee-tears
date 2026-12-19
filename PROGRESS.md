@@ -80,7 +80,27 @@
   pull-out, leaf lift + femur stop, complex cleft, choice kept after reload). All 11 Node + 8 browser tests pass.
   Calibration, box holes, knee positions, scope code, part A tears untouched.
 
+### Extra (19 Dec 2026, owner request): PM horn knee position (posteromedial access)
+- New 5th knee position "PM horn" (Position page; left stick press cycles 90° -> extension -> valgus -> figure-of-4 -> PM horn):
+  10° flexion to start (PM −5° / +5° buttons, or left stick up / down while in it), full valgus stress (Stress button, shared
+  with Valgus), tibia turned OUT (Turn out 0 / 5 / 10 / 15 / 20°, default 10°), MCL pie-crust on / off (default off). Same
+  holes as valgus (AL + AM, or TOP + TOP-AM when both are cut). Settings: `pose.pmFlexDeg`, `erDeg`, `pieCrust`.
+- Model: oks003 motion row at that flexion; the femur turns IN on the tibia (= tibia out) about the tibial long axis through
+  the middle of the two contact centres; then the valgus turn about the lateral contact (oks003 laxity); pie-crust adds an
+  extra turn that lifts the medial side 3 mm (Han 2020 BMC Musculoskelet Disord: 2.5 -> 5.7 mm at 20° under valgus; Erdem
+  2021 Arthrosc Sports Med Rehabil: +3.2 mm mean); the lateral condyle is then re-seated on the tibia (as in the table row).
+- Numbers (Node test): medial opening 10° 2.7 mm (turn-out 0) / 2.1 mm (10°) / 1.0 mm (20°); pie-crust adds 2.7–3.1 mm
+  (10°: 5.8 / 4.9 mm). In this model turning the tibia out moves the medial femoral condyle ~3.6 mm back over the posterior
+  horn (the medial plateau comes forward) and slightly narrows the medial gap: valgus + pie-crust do the opening. Owner to judge.
+- Position page: 5 position buttons (size 17), PM horn row, texts moved down (also fixes the cut ligament line and notes).
+- Tests: motion test +7 checks (defaults, = Valgus with no turn / pie-crust, 10° turn about the tibial axis, gaps, pie-crust
+  +3 mm, no bone overlap, blending), box test +1 (holes), new browser `tests/vpm.test.cjs` (page layout / label fit, PM horn,
+  +5°, stick, pie-crust, turn-out, kept after reload); phase2 test: stick press now passes PM horn before 90°.
+  All 11 Node + 9 browser tests pass. Calibration, box holes of the other positions, tears, scope code untouched.
+
 ## Next
+- Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
+  turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
 - Owner: test steps 2A + 2B on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while
   probing (complex and horizontal tears move more vertices than a flap).
 - Step 3 (only after the owner says go): root anchors + root tears (SPEC section B, LaPrade types 1–5).

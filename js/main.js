@@ -9,7 +9,7 @@
 // skeleton + rod calibration + box calibration + fulcrum lock; the knee sits in the box, portals on AL / AM.
 // Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (left grip grabs it),
 // contact stop (the drawn rod stops on bone / cartilage / menisci: buzz, red edge, cartilage hits), 4 knee positions
-// (left stick press: 90°, extension, valgus, figure-of-4; femur + patella move, tibia + menisci stay).
+// (left stick press: 90°, extension, valgus, figure-of-4, knee-tears: PM horn; femur + patella move, tibia + menisci stay).
 // Phase 3: soft tissue around this knee (synovium + pouch + fat pad, medial plica, ligamentum mucosum, fronds: bends away
 // from the scope and with the knee positions), probe hook on the LEFT controller (calibration: left trigger on the Probe
 // page; shaft by 2 touches with the scope tip), triangulation drill (5 targets) and a timed 9-stop diagnostic tour.
@@ -42,7 +42,7 @@ import { Tear } from './tear.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.3';   // knee-tears build step 2B (+ flap, horizontal cleavage, complex / degenerative tears)
+export const APP_VERSION = '0.3.1';   // knee-tears build step 2B (+ flap, horizontal cleavage, complex / degenerative tears) + PM horn position
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -158,7 +158,8 @@ function poseModel() {
   useTable(!!knee.motion);
   kneePose.cur = null;                           // solve again with the table
 }
-/** Probe-hand thumbstick (LEFT unless the hands are swapped). UP / DOWN = flexion 0–90° (Flexion position; 45°/s at full
+/** Probe-hand thumbstick (LEFT unless the hands are swapped). UP / DOWN = flexion 0–90° (Flexion position, knee-tears: or the
+ *  PM horn position's own flexion; 45°/s at full
  *  tilt). LEFT / RIGHT = turn the probe hook about its shaft (180°/s; right = clockwise seen from the handle), as when the
  *  probe is twirled in the fingers. The stronger direction wins. Saved when let go. */
 let stickFlex = false, stickHook = false;
@@ -172,10 +173,11 @@ function probeStick(dt) {
   if (stickHook) { stickHook = false; pr.hookDeg = Math.round(pr.hookDeg) % 360; S.changed(); }
   const pc = S.settings.box.pose, m = kneePose.model;
   if (Math.abs(y) > 0.2 && m && kneePose.canPose()) {
-    if (pc.id !== 'flex90') { kneePose.set('flex90'); return; }
+    const key = pc.id === 'pmh' ? 'pmFlexDeg' : 'flexDeg';   // knee-tears: in the PM horn position the stick sets ITS flexion
+    if (key === 'flexDeg' && pc.id !== 'flex90') { kneePose.set('flex90'); return; }
     if (kneePose.moving()) return;
-    pc.flexDeg = Math.min(90, Math.max(0, pc.flexDeg - y * 45 * dt));   // stick up (y < 0) = more flexion
-    const prm = poseParams('flex90', pc, m.restFlex);
+    pc[key] = Math.min(90, Math.max(0, (Number.isFinite(pc[key]) ? pc[key] : 10) - y * 45 * dt));   // stick up (y < 0) = more flexion
+    const prm = poseParams(pc.id, pc, m.restFlex);
     kneePose.cur = prm; kneePose.solve(prm, true); stickFlex = true;   // straight there (no 1 s animation)
   } else if (stickFlex) { stickFlex = false; if (kneePose.cur) kneePose.solve(kneePose.cur, false); S.changed(); }
 }
