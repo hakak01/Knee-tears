@@ -8,6 +8,9 @@
 // note; the page's rows moved up to make room.
 // knee-tears repair R3: Repair page: posterior incision (Medial / Lateral, back / up), spoon in / out, danger structures shown,
 // assistant view; Knee page: the danger structures are approximate.
+// knee-tears repair R4: + a "Needle" page, opened from the Repair page ("Inside-out" button; the Repair tab stays lit): left
+// rod (Probe / IO cannula; OI needle and grasper in R5), cannula zone + curve, live needle text, Make stitch / Tie / Remove,
+// warnings, knee position, spoon / incision.
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -24,6 +27,7 @@ import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
 import { DEBUG_MM } from './repair.js';
 import { STEPS as DSTEPS } from './dangermath.js';
 import { SKIN_LOOKS, SKIN_LOOK_NAME, TONE_NAME } from './skin.js';
+import { ROD_MODES, ROD_READY, ZONES, ZONE_IDS } from './insidemath.js';   // repair R4
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
@@ -37,7 +41,7 @@ export function createMenu(a) {
   let tab = 'box';
   // knee-tears step 2A: 9 tabs (+ Tear); repair R1: 10 tabs (+ Repair)
   const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['repair', 'Repair'], ['probe', 'Probe'],
-    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id, size: 14 }));
+    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id || (id === 'repair' && tab === 'needle'), size: 14 }));
   // v4.1 Exit MR on every page: press twice within 3 s (a stray press must not end the session)
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
@@ -251,8 +255,9 @@ export function createMenu(a) {
   // ---- Repair (knee-tears repair R1): the shared repair engine; needles come in R4 (inside-out) and R5 (outside-in) ----
   const rp = a.repair, rs = () => S.settings.repair;
   const repairPage = [
-    T(20, 84, 560, 40, 'Meniscal repair', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 124, 560, 44, 'R3: posterior incision, spoon and danger structures (approximate). Needles come in R4 (inside-out) / R5. Try the debug stitches.',
+    T(20, 84, 360, 40, 'Meniscal repair', { size: 30, weight: 700, color: '#ffffff' }),
+    B(400, 82, 180, 44, 'Inside-out ▸', () => setTab('needle'), { size: 20 }),   // repair R4: the needle page
+    T(20, 128, 560, 40, 'Inside-out needle: "Inside-out" page (left rod = IO cannula). Posterior incision, spoon, danger structures below.',
       { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
     T(20, 170, 560, 28, () => rp.statusLine(), { size: 20, color: COLORS.good }),
     T(20, 200, 560, 104, () => rp.stitchLines(4).join('\n') || 'No stitches yet.', { size: 18, wrap: true, lineHeight: 26 }),
@@ -277,6 +282,37 @@ export function createMenu(a) {
     T(260, 774, 320, 46, () => { const t = a.danger ? a.danger.nearestText(rp) : { text: '' }; return t.text || 'Beside the scope picture: looks into the wound.'; },
       { size: 16, wrap: true, lineHeight: 20, color: () => (a.danger && a.danger.nearestText(rp).red ? '#ff6b6b' : '#8fb0b8') }),
     T(20, 826, 560, 46, 'Danger structures are APPROXIMATE (cadaver studies, not Open Knee(s)). Spoon in = a needle stops on it. Buzz (from R4): needle tip in the meniscus.',
+      { size: 15, wrap: true, color: '#8fb0b8', lineHeight: 19 }),
+  ];
+  // ---- Needle (knee-tears repair R4): inside-out cannula + needle in MR ----
+  const io = a.io, ios = () => S.settings.repair.io || {};
+  const ROD_LABEL = { probe: 'Probe', io: 'IO cannula', oi: 'OI (R5)', grasp: 'Grasp (R5)' };
+  const kneeNow = () => { const r = a.kneePose && a.kneePose.res; return r ? `${Math.round(r.flexDeg)}° flexion` : 'position not set'; };
+  const needlePage = [
+    T(20, 84, 360, 40, 'Inside-out needle', { size: 30, weight: 700, color: '#ffffff' }),
+    B(400, 82, 180, 44, '◂ Repair', () => setTab('repair'), { size: 20 }),
+    T(20, 130, 560, 44, 'Left rod: buttons below or a short Y press. Trigger = needle 10 mm out · hold = slow · grip = pull back.',
+      { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
+    T(20, 178, 560, 28, 'Left rod', { size: 21, weight: 700, color: '#ffffff' }),
+    ...ROD_MODES.map((id, i) => B(20 + i * 142, 208, 132, 48, ROD_LABEL[id], () => io.setRod(id), { active: () => (S.settings.repair.rod || 'probe') === id, disabled: () => !ROD_READY[id], size: 19 })),
+    T(20, 264, 560, 28, 'Cannula zone and curve', { size: 21, weight: 700, color: '#ffffff' }),
+    ...ZONE_IDS.map((z, i) => B(20 + i * 142, 294, 132, 48, ZONES[z].name, () => { ios().zone = z; S.changed(); }, { active: () => ios().zone === z, size: 19 })),
+    B(446, 294, 134, 48, () => `Curve ${ios().curve === 'right' ? 'RIGHT' : 'LEFT'}`, () => { ios().curve = ios().curve === 'right' ? 'left' : 'right'; S.changed(); }, { size: 18 }),
+    T(20, 346, 560, 24, () => { const Z = ZONES[ios().zone] || ZONES.post; return `${Z.name} zone: the end bends ${Z.deg}° over ${Z.arcMM} mm (approximate) to the ${ios().curve === 'right' ? 'right' : 'left'}.`; },
+      { size: 16, color: '#8fb0b8' }),
+    T(20, 374, 560, 104, () => io.lines().join('\n'), { size: 18, wrap: true, lineHeight: 24, color: () => (io.an && io.an.near && io.an.near.touch ? '#ff6b6b' : COLORS.good) }),
+    T(20, 482, 560, 28, () => rp.statusLine(), { size: 18, color: COLORS.info }),
+    B(20, 514, 180, 50, 'Make stitch', () => rp.makeStitch(), { disabled: () => rp.passes.length < 2, size: 21 }),
+    B(210, 514, 130, 50, 'Tie', () => rp.tie(), { disabled: () => !rp.untied, size: 21 }),
+    B(350, 514, 230, 50, 'Remove last stitch', () => { io.reset(); rp.removeLast(); }, { disabled: () => !rp.stitches.length && !rp.passes.length, size: 20 }),
+    T(20, 570, 560, 66, () => [io.msg, rp.msg].filter(Boolean).join('\n'), { size: 17, wrap: true, lineHeight: 21, color: '#ffe08a' }),
+    T(20, 640, 560, 68, () => rp.warnings().slice(0, 3).join('\n'), { size: 17, wrap: true, lineHeight: 22, color: () => (/touches/i.test(rp.warnings()[0] || '') ? '#ff6b6b' : '#ffb070') }),
+    T(20, 712, 560, 44, () => `Knee now: ${kneeNow()}. Chahla 2016: pass needles at 20–30°, tie at 90°. Atbasi 2019: more room to the nerves at 90°.`,
+      { size: 16, wrap: true, lineHeight: 20, color: COLORS.info }),
+    B(20, 762, 180, 46, () => `Incision: ${{ off: 'off', medial: 'Medial', lateral: 'Lateral' }[rs().side]}`, () => { rs().side = next(['off', 'medial', 'lateral'], rs().side); S.changed(); }, { size: 19 }),
+    B(210, 762, 180, 46, () => `Spoon ${rs().spoon ? 'IN' : 'out'}`, () => { rs().spoon = !rs().spoon; S.changed(); }, { size: 20, disabled: () => rs().side === 'off' }),
+    B(400, 762, 180, 46, 'Reset tear', () => { io.reset(); a.tear.reset(); }, { disabled: () => !a.tear.active, size: 20 }),
+    T(20, 814, 560, 56, 'Posterior horn: cannula in the OPPOSITE portal (aims the needle away from the back of the knee). Buzz = needle tip in the meniscus.',
       { size: 15, wrap: true, color: '#8fb0b8', lineHeight: 19 }),
   ];
   // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----
@@ -317,7 +353,7 @@ export function createMenu(a) {
     B(305, 792, 275, 52, () => `Hold ${to().holdS} s · centre ±${to().coneDeg}°`, () => { to().holdS = to().holdS === 1 ? 2 : 1; S.changed(); }, { size: 20 }),
   ];
   const pages = { rod: [...tabs(), ...rod, ...common()], box: [...tabs(), ...boxPage, ...common()], scope: [...tabs(), ...scopePage, ...common()],
-    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
+    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], needle: [...tabs(), ...needlePage, ...common()], probe: [...tabs(), ...probePage, ...common()],
     drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()] };
   // texts are written for the normal setup (scope RIGHT, probe LEFT); the panel swaps the words when the hands are swapped
   const panel = new Panel({ width: W / PX_PER_M, height: H / PX_PER_M, pxPerM: PX_PER_M, items: pages[tab], words: handWords(S.settings) });

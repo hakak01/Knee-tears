@@ -200,6 +200,37 @@
   Calibration, holes, knee positions, scope code, tear meshes untouched. APP_VERSION 0.6.0.
   All 14 Node tests and all 12 browser tests pass (19 Dec 2026).
 
+### Repair R4 (19 Dec 2026): inside-out cannula + needle in MR (SPEC "R4")
+- Left rod modes: Probe / IO cannula (new Needle page, opened from the Repair page "Inside-out ▸", or a SHORT press of Y;
+  holding Y still leaves MR). OI needle and Grasper buttons are there but greyed: they come with R5. Same rod calibration,
+  box hole lock and bone stop as the probe (the cannula's curved end replaces the hook). Saved: `settings.repair.rod`, `.io`.
+- IO cannula: the end bends to the LEFT or RIGHT (Curve button; roll the controller to aim it). Zone buttons: Anterior 10°,
+  Middle 25°, Posterior 45° over the last 8 / 10 / 12 mm. These angles are APPROXIMATE: zone-specific cannulas are
+  sold for anterior / middle / posterior zones (Arthrex ZoneNavigator, Stryker Sharpshooter) but no angles are published.
+  Drawn in the room and in the scope picture (steel).
+- Needle: left trigger press = 10 mm out of the cannula tip; trigger held = slow (8 mm/s); left grip held = pull back
+  (40 mm/s) into the cannula. Its line is fixed in the knee at the first press (it is in tissue); moving the cannula then only
+  warns. Straight on through the meniscus (buzz only while its tip is in the meniscus and moving), capsule, out of the skin /
+  incision (assistant view). Bone and the spoon stop it. Drawn in the room, the assistant view and the scope picture.
+- Live text (Needle page + scope monitor): needle length, surface entered, crosses the tear yes / no, bites, nearest danger
+  structure on its way out (or red "TOUCHES the ..."). The pass is recorded by itself once the needle has crossed the
+  meniscus and left the joint (capsule passed) or met the spoon. When it is 10 mm out of the skin (or on the spoon) the
+  assistant takes it (0.8 s) and the next needle is loaded. After 2 passes: Make stitch; Tie = all untied stitches at the knee
+  position now. Knee position shown with Chahla 2016 (needles at 20-30°, tie at 90°) and Atbasi 2019 (more room at 90°).
+- "Make testable" (Node, Valgus 25°): medial posterior horn: from the OPPOSITE portal (AL) the needle points 40° away from
+  straight back and passes 32.4 mm from the popliteal artery; from AM 5°, 29.9 mm. Lateral posterior horn: from AM 36.5°,
+  22.1 mm from the popliteal vein; from AL −1°, 12.9 mm from the tibial nerve. At 90° and in the MRI pose (extension) the
+  medial femoral condyle covers the medial posterior horn: a straight line from AL grazes it (use Valgus, as Chahla).
+- Example pass (Node + browser, Valgus, cannula tip 2-4 mm in front of the meniscus, AL direction): upper surface, crosses
+  the tear, bites 0.6 / 3.7 mm, 68° to the tear, capsule 6-8 mm and skin 13-20 mm past the meniscus, nearest the saphenous
+  nerve branch ~8 mm; spoon in: stops on it at ~16 mm. Two such needles at different heights = a horizontal stitch.
+- Tests: new `tests/inside.test.mjs` (cannula curve, straight needle, bone / spoon stop, a real pass through the medial
+  posterior horn tear at Valgus, buzz only in the meniscus, the assistant takes it, stitch, spoon, opposite vs same portal,
+  speed) and browser `tests/vr4.test.cjs` (Needle page fit, short Y, zone / curve, cannula in the AL hole: trigger / hold /
+  grip, two passes -> Make stitch -> Tie, buzz, spoon, bone, back to probe, kept after reload). APP_VERSION 0.7.0.
+  Calibration, holes, knee positions, scope code, tear meshes untouched.
+  All 15 Node tests and all 13 browser tests pass (19 Dec 2026).
+
 ## Next
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
   incisions on the holes, FPS with the skin shown. Judge the skin's length (cut ends) and the look at 90° (crease behind).
@@ -208,7 +239,9 @@
   from the Open Knee(s) project on simtk.org (oks008 "MRI" image files) and upload them; then rebuild the skin from it.
 - Owner: test R3 on the Quest (see "How to test" in the session reply): incision medial / lateral, sliders, spoon, assistant
   view, debug stitches on a posterior horn tear with the spoon in / out, FPS with the structures shown.
-- R4 (only after the owner says go): inside-out needles. Then R5-R6, one per session, before step 3.
+- Owner: test R4 on the Quest (see "How to test" in the session reply). Tell me: cannula bends (10 / 25 / 45°) right?
+  needle speed (10 mm a press, 8 mm/s held)? Is the needle easy to see in the scope picture? FPS with the needle out.
+- R5 (only after the owner says go): outside-in (foam windows, OI needle, grasper). Then R6, before step 3.
 - Owner: test R1 on the Quest (if not done): debug stitches, both spacings, pull with the probe, sutures in the scope picture.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
@@ -251,7 +284,7 @@
 - Repair R2: skin exit = the needle's straight line (R4 / R5 needles are curved / flexible: they will give the path).
 - Repair R1: the capsule exit uses the soft-tissue joint cavity (js/soft.js), whose wall sits 4–8 mm beyond the meniscus rim
   in this model (not a real capsule): capsule-exit distances are approximate (R3 danger-structure distances depend on it).
-- Repair R1: no needle yet (R4 / R5), so warnings are on the Repair page only (scope-picture warnings come with the needles);
+- Repair R1: stitch warnings are on the Repair / Needle pages (R4: the live needle's warnings are also in the scope picture);
   stitches are not saved across a reload; the knot over the capsule is not drawn (outside the joint). The suture tube can
   pinch a little where it turns sharply (bite, free edge).
 - Repair R3: the danger structures are APPROXIMATE (placed by hand from cadaver studies round a made-up skin). The flexion
@@ -259,5 +292,13 @@
   mm), so structures are close to the capsule; at 90° / figure-of-4 some muscle bands press up to ~2 mm onto bone.
 - Repair R3: the spoon is fixed to the tibia (as built) and follows the capsule patch; one needle that leaves the capsule
   only ~3 mm under the skin may pass its edge. Capsule = joint-cavity wall + 2 mm (approximate, as R1).
+- Repair R4: the cannula zone angles are APPROXIMATE (no published geometry). The needle leaves the cannula tip STRAIGHT
+  (real nitinol needles follow the curve, then run straight: the same here, as the curve ends at the tip). The cannula on the
+  meniscus does not buzz and does not move torn parts (probe only); needles do not push an unheld bucket-handle (R6).
+- Repair R4: a pass counts once it has left the joint even if it misses the tear (the stitch then warns "does not cross").
+  Vertical stitches from the front need the lower needle under the inner part (cannula tip low); two needles from AL at
+  different heights both enter the upper surface = horizontal stitch. No skin puncture marks yet (R5).
+- Repair R4: live pass analysis ~8 times a second while the needle moves (0.1-0.3 ms in Node): check FPS on the Quest. In
+  the emulator (slow frames, dt capped 0.1 s) the held-trigger advance is slower than 8 mm/s; on the Quest it is real time.
 - Repair R3: the assistant view renders every 2nd frame (320 px, extra draw calls): check FPS on the Quest with an incision
   open; turn it off on the Repair page if FPS drops.

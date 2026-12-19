@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 
 const HOLD_EXIT_S = 1; // hold B or Y this long to leave MR
+const Y_SHORT_S = 0.4; // knee-tears repair R4: a Y press shorter than this = next left-rod mode
 
 export async function arSupported() {
   try { return !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar')); } catch (e) { return false; }
@@ -43,6 +44,12 @@ export class XRSystem {
     this.rightTriggerHeld = false;  // right trigger held down, laser not on a panel
     this.rightStickX = 0;       // right thumbstick left/right, -1..1 (light post)
     this.onLeftSqueeze = null;  // (down: boolean, state) => {}  left grip button pressed / released
+    // knee-tears repair R4: the needle (left trigger held = slow advance, left grip held = pull back) and a SHORT press of Y
+    // (let go within Y_SHORT_S; holding B / Y still leaves MR) = next left-rod mode
+    this.leftTriggerHeld = false; // left trigger held, laser not on a panel
+    this.leftGripHeld = false;    // left grip button held
+    this.onYButton = null;        // short Y press
+    this.yDownT = 0;
 
     const cmf = new XRControllerModelFactory();
     const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -170,6 +177,11 @@ export class XRSystem {
         const t = !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
         if (t && !this.lPrev && !h && this.onLeftTrigger) this.onLeftTrigger();
         this.lPrev = t;
+        this.leftTriggerHeld = t && !h;                                  // repair R4
+        this.leftGripHeld = !!(gp && gp.buttons[1] && gp.buttons[1].pressed);
+        const y = !!(gp && gp.buttons[5] && gp.buttons[5].pressed), now = performance.now() / 1000;
+        if (y && !this.yDownT) this.yDownT = now;
+        if (!y && this.yDownT) { if (now - this.yDownT < Y_SHORT_S && this.onYButton) this.onYButton(); this.yDownT = 0; }
         const st = !!(gp && gp.buttons[3] && gp.buttons[3].pressed);   // left thumbstick press (the right stick = light post)
         if (st && !this.lStickPrev && this.onLeftStick) this.onLeftStick();
         this.lStickPrev = st;

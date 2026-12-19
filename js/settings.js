@@ -170,7 +170,10 @@ export function defaults() {
     // knee-tears repair R3 (js/danger.js, Repair page): posterior incision side 'off' | 'medial' | 'lateral'; per side its
     // centre backMM behind the MCL / LCL back edge and upMM above the joint line (Chahla 2016 defaults); spoon retractor in;
     // danger structures shown in the room view; the assistant view beside the scope picture
-    repair: { side: 'off', medial: { backMM: 10, upMM: 5 }, lateral: { backMM: 5, upMM: 0 }, spoon: true, danger: true, assist: true },
+    // knee-tears repair R4: rod = what the LEFT rod is: 'probe' | 'io' (inside-out cannula; 'oi' needle / 'grasp' come in R5);
+    // io = the cannula's zone ('ant' | 'mid' | 'post': how much its end bends) and curve ('left' | 'right')
+    repair: { side: 'off', medial: { backMM: 10, upMM: 5 }, lateral: { backMM: 5, upMM: 0 }, spoon: true, danger: true, assist: true,
+      rod: 'probe', io: { zone: 'post', curve: 'left' } },
     // BOX MODE (js/boxmode.js, SPEC "Box mode"): on = portal box trainer instead of the Sawbones knee (default off).
     // cal = touched hole centres in the room (m) + front inward direction; results = re-touch checks, last 20.
     // method: 'swing' (v21.0, rod through the hole + swing the handle) or 'touch' (tip on the hole centre)
@@ -270,6 +273,10 @@ function fixOld() {
   if (![0, 1, 2].includes(sk.tone)) sk.tone = 1;
   const rp = settings.repair;                     // knee-tears repair R3
   if (!['off', 'medial', 'lateral'].includes(rp.side)) rp.side = 'off';
+  if (!['probe', 'io'].includes(rp.rod)) rp.rod = 'probe';            // repair R4 (OI needle / grasper: R5)
+  rp.io = rp.io || {};
+  if (!['ant', 'mid', 'post'].includes(rp.io.zone)) rp.io.zone = 'post';
+  if (!['left', 'right'].includes(rp.io.curve)) rp.io.curve = 'left';
   for (const [k, d] of [['medial', [10, 5]], ['lateral', [5, 0]]]) {
     const v = rp[k] = rp[k] || {};
     v.backMM = Number.isFinite(v.backMM) ? Math.max(0, Math.min(40, v.backMM)) : d[0];
