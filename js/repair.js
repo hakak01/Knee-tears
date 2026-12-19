@@ -11,8 +11,11 @@
 //   tied to the nearest meniscus vertex on its own side of the tear, so it slides with the meniscus and moves with the torn
 //   part (an untied stitch's thread stretches across an opened tear).
 // - Haptics (R4 / R5): needleBuzz(tip) = buzz only while a needle tip is inside the meniscus and moving.
+// - repair R3 (js/danger.js): each pass also gets the spoon stop (the needle stops on the spoon: safe) and the nearest danger
+//   structure to the needle outside the meniscus (red warning when it touches one); redone when the spoon / incision changes
+//   (refreshOut). Tie: knot warning (incision too far back or spoon out; Espejo-Baena 2007, Patterson 2019).
 import * as THREE from 'three';
-import { analysePass, makeStitch, spacingOf, holdFn, needleBuzz, debugPasses, loopPath, tearLocal, REPAIR, REPAIRABLE, SIDE_NAME, SURF_NAME } from './repairmath.js';
+import { analysePass, outside, makeStitch, spacingOf, holdFn, needleBuzz, debugPasses, loopPath, tearLocal, REPAIR, REPAIRABLE, SIDE_NAME, SURF_NAME } from './repairmath.js';
 import { tearDist } from './tearmath.js';
 import { SCOPE_LAYER } from './scope.js';
 import { scopeLook } from './optics.js';
@@ -27,6 +30,9 @@ export class Repair {
   constructor(c) {
     this.c = c; this.knee = c.knee; this.parts = c.parts; this.tear = c.tear;
     this.skin = c.skin || null;   // repair R2 (js/skin.js): skin exit of a pass
+    this.danger = c.danger || null;   // repair R3 (js/danger.js): spoon, danger structures, knot warning
+    this.knot = null;          // repair R3: knot warning of the last Tie
+    this.version = 0;          // bumped when passes / stitches change (js/danger.js redraws the needle tips)
     this.passes = [];          // passes not yet made into a stitch
     this.stitches = [];        // { kind, passes, holds, a, lo, hi, tied, warn, thread }
     this.ref = null;           // the tear (tear.cur) the stitches belong to
@@ -49,7 +55,7 @@ export class Repair {
   /** Stitches belong to the active tear: another tear (or none) clears them. The sutures hang on its meniscus mesh. */
   sync() {
     const c = this.tear.cur;
-    if (c !== this.ref) { this.passes = []; this.stitches = []; this.ref = c; this._grid = null; this._dirty = true; }
+    if (c !== this.ref) { this.passes = []; this.stitches = []; this.ref = c; this._grid = null; this._dirty = true; this.knot = null; this.version++; }
     const key = c ? c.key : null;
     if (key !== this._key) {
       this.room.removeFromParent(); this.scope.removeFromParent();
@@ -65,7 +71,7 @@ export class Repair {
   /** Remove every stitch and pass (Reset tear calls this first). */
   clear(msg = '') {
     this.sync();
-    this.passes = []; this.stitches = [];
+    this.passes = []; this.stitches = []; this.knot = null; this.version++;
     this._hold(false);
     this._dirty = true; this.msg = msg;
   }
@@ -86,7 +92,9 @@ export class Repair {
     const T = this.tear, M = this.knee.sdf.fields.menisci, S = this.parts.soft;
     const cavity = S && S.cavity ? k => { const q = S.restOf ? S.restOf(k) : k; return S.cavity.fields.cavity.dist(q[0], q[1], q[2]); } : null;
     const skinHit = this.skin && this.skin.ready ? (a, b) => this.skin.hit(a, b) : null;   // repair R2: skin exit
-    return { m: T.cur.model, state: T.st.state, men: q => M.dist(q[0], q[1], q[2]), shiftZ: T.shiftZ(), cavity, skinHit };
+    const dg = this.danger && this.danger.ready ? this.danger : null;                        // repair R3: spoon, structures
+    return { m: T.cur.model, state: T.st.state, men: q => M.dist(q[0], q[1], q[2]), shiftZ: T.shiftZ(), cavity, skinHit,
+      spoon: dg ? dg.spoon : null, danger: dg ? dg.D : null };
   }
   _dist() { const e = this.env(); return r => tearDist(e.m, e.state, r, e.men).d; }
 
@@ -98,8 +106,9 @@ export class Repair {
     const p = analysePass(this.env(), path);
     if (!p.ok) { this.msg = `Pass not counted: ${p.why}.`; return p; }
     p.thread = this._thread(p.track);
+    p.path = path.map(q => q.slice());
     this.passes.push(p);
-    this._dirty = true;
+    this._dirty = true; this.version++;
     this.msg = `Pass ${this.passes.length}: ${passText(p)}`;
     return p;
   }
@@ -115,7 +124,7 @@ export class Repair {
     s.thread = this._thread([...p1.track.slice().reverse(), ...loop.slice(1, -1), ...p2.track]);
     this.passes = [];
     this.stitches.push(s);
-    this._dirty = true;
+    this._dirty = true; this.version++;
     this.msg = `Stitch ${this.stitches.length}: ${s.kind}${s.warn.length ? ' · ' + s.warn.join('; ') : ''}.`;
     return s;
   }
@@ -126,8 +135,9 @@ export class Repair {
     let n = 0;
     for (const s of this.stitches) if (!s.tied) { s.tied = true; n++; }
     this._hold();
-    this._dirty = true;
-    this.msg = n ? `Tied ${n} stitch${n > 1 ? 'es' : ''}.` : 'Nothing to tie.';
+    this._dirty = true; this.version++;
+    this.knot = n && this.danger && this.danger.ready ? this.danger.knotText(this.allPasses()) : null;   // repair R3
+    this.msg = (n ? `Tied ${n} stitch${n > 1 ? 'es' : ''}.` : 'Nothing to tie.') + (this.knot ? ' ' + this.knot : '');
     return n;
   }
 
@@ -137,7 +147,7 @@ export class Repair {
     if (this.passes.length) { this.passes = []; this.msg = 'Passes removed.'; }
     else if (this.stitches.pop()) this.msg = `Last stitch removed (${this.stitches.length} left).`;
     else this.msg = 'No stitch to remove.';
-    this._hold(); this._dirty = true;
+    this._hold(); this._dirty = true; this.version++;
   }
 
   /** Debug: 3 vertical stitches DEBUG_MM apart across the middle of a longitudinal tear (or a bucket-handle in place), tied. */
@@ -157,6 +167,18 @@ export class Repair {
     this.tie();
     this.msg = `Debug: 3 vertical stitches ${this.debugMM} mm apart, tied.`;
     return true;
+  }
+
+  /** repair R3: every pass (in stitches first, then the ones waiting). */
+  allPasses() { return [...this.stitches.flatMap(s => s.passes), ...this.passes]; }
+
+  /** repair R3: the spoon or the incision changed: redo each pass outside the meniscus (spoon stop, nearest structure). */
+  refreshOut() {
+    const ps = this.allPasses().filter(p => p.path && p.exit);
+    if (!ps.length || !this.tear.cur || !this.canRepair()) return;
+    const e = this.env();
+    for (const p of ps) Object.assign(p, outside(e, p.path, p.exit, p.capsule, p.skinMM));
+    this.version++;
   }
 
   /** R4 / R5: haptics for a needle tip (knee frame, or null): [strength, ms] while inside the meniscus and moving, else null. */
@@ -196,6 +218,11 @@ export class Repair {
     });
     const m = this.model;
     if (m && m.type === 'bucket' && this.tear.st.state[0] > REPAIR.reduced && this.stitches.length) w.push('The bucket-handle is out of place.');
+    // repair R3: a needle touching a danger structure; the incision; the knot
+    const touch = this.allPasses().find(p => p.near && p.near.touch);
+    if (touch) w.unshift(`A needle touches the ${touch.near.name}!`);
+    if (this.danger) for (const x of this.danger.warn) w.push(x.text);
+    if (this.knot) w.push(this.knot);
     return w;
   }
 
@@ -307,5 +334,7 @@ const key3 = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
 export function passText(p) {
   const c = p.cross;
   const cr = c ? `crosses the tear · bites ${c.bites.map(b => `${SIDE_NAME[b.side]} ${f1(b.mm)}`).join(', ')} mm · ${c.steep ? 'steep' : Math.round(c.angleDeg) + '° to the tear'}` : 'does NOT cross the tear';
-  return `${SURF_NAME[p.surface] || p.surface} surface · ${cr}${p.capsule ? ` · capsule exit ${f1(p.capsuleMM)} mm past the meniscus` : ''}${p.skin ? ` · skin ${f1(p.skinMM)} mm` : ''}`;
+  const out = p.stop ? ` · stopped by the spoon at ${f1(p.stop.mm)} mm (safe)` : p.skin ? ` · skin ${f1(p.skinMM)} mm` : '';   // repair R3
+  const nr = p.near ? (p.near.touch ? ` · TOUCHES the ${p.near.name}` : ` · ${p.near.name} ${f1(p.near.mm)} mm`) : '';
+  return `${SURF_NAME[p.surface] || p.surface} surface · ${cr}${p.capsule ? ` · capsule exit ${f1(p.capsuleMM)} mm past the meniscus` : ''}${out}${nr}`;
 }

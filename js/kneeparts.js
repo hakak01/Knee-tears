@@ -13,7 +13,7 @@
 //   back out. restPoint() = posed point -> as built (soft-tissue cavity field, red-out); followPoint() = a target as built ->
 //   where it is now (tour stops, drill targets: 'femur', 'patella', a part js/knee.js reshapes (menisci, ACL, PCL) or by distance).
 // - knee-tears step 2A: tear (js/tear.js) swaps a meniscus mesh here too (copies[key].geometry); menTouch = menisci with the tear.
-// - knee-tears repair R2: skin (js/skin.js, room view only) follows setPose too.
+// - knee-tears repair R2: skin (js/skin.js, room view only) follows setPose too. Repair R3: danger structures (js/danger.js) too.
 // Code in metres, knee frame (= the "scan frame" of the copied files).
 import * as THREE from 'three';
 import { MeshBVH, computeBoundsTree } from 'three-mesh-bvh';
@@ -196,7 +196,10 @@ export class KneeParts {
     this.tables = F ? followTables(F, P || F, pivot || [0, 0.02, 0]) : null;
     this.deformSoft(settle);
     // knee-tears repair R2: the skin bends with the bones; once the knee has arrived it is pushed off them
-    if (this.skin) this.skin.setPose(F, P, settle && this.knee.sdf ? (x, y, z) => Math.min(this.boneDist(x, y, z), this.menDist(x, y, z)) : null, this.knee.portalsNow());
+    const bm = settle && this.knee.sdf ? (x, y, z) => Math.min(this.boneDist(x, y, z), this.menDist(x, y, z)) : null;
+    if (this.skin) this.skin.setPose(F, P, bm, this.knee.portalsNow());
+    // knee-tears repair R3: danger structures bend like the skin, glide back in flexion; settled: off bone, inside the skin
+    if (this.danger) this.danger.setPose(F, P, bm, this.skin, F ? this.knee.flexNow || 0 : 0);
     for (const [key, m] of Object.entries(this.copies)) {
       m.matrix.copy(this.knee.parts[key].matrix); m.matrixWorldNeedsUpdate = true;
       const lig = m.material.userData.lig;

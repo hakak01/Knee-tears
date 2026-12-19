@@ -15,8 +15,12 @@
 //  - needleBuzz(): buzz only while a needle tip is inside the meniscus and moving (same rule as the probe on the meniscus).
 //  - debugPasses(): the two passes of a vertical mattress stitch at one place on a longitudinal / bucket-handle tear.
 //  - loopPath(): the suture between a stitch's two bites, pulled tight round the tissue (drawn by js/repair.js).
+//  - repair R3: past the meniscus the needle may meet the spoon retractor (it stops there: safe); the nearest danger
+//    structure (nerve / vessel, js/dangermath.js) to the needle outside the meniscus, and the nearest nerve to the capsule
+//    exit (Atbasi 2019 measured this: needle exit to nerve).
 import { tearDist, fragLocal, fragLineAt, radialLocal, V } from './tearmath.js';
 import { MEN_BUZZ } from './contactmath.js';
+import { nearest, nearestTo, stopAtSpoon } from './dangermath.js';   // repair R3
 
 const { sub, add, mul, dot, crs, nrm } = V;
 const len = a => Math.hypot(a[0], a[1], a[2]);
@@ -186,8 +190,43 @@ export function analysePass(env, path) {
     if (!h) h = walk([entry.k, ...path.filter((_, i) => cum[i] < entry.t).reverse()]);
     if (h) { skin = h.p; skinMM = h.mm; }
   }
+  // repair R3: the needle outside the meniscus (from its exit, along the path, straight on to the skin exit or skinReachMM):
+  // the spoon (env.spoon, js/dangermath.js spoonFrame) stops it; env.danger (posed structures): the nearest nerve / vessel
+  // to it (near: name, mm to its surface, touch) and the nearest nerve to the capsule exit (exitNerve).
+  const o = (env.spoon || env.danger) ? outside(env, path, exit, capsule, skinMM) : { outPath: null, stop: null, near: null, exitNerve: null };
+  const { outPath, stop, near, exitNerve } = o;
   return { ok: true, why: '', entry, exit, joint, surface: jointSurf, a: tearLocal(m, joint.r).a, cross, crosses: !!cross, inMM,
-    capsule, capsuleMM, skin, skinMM, track: tr, knee: tr.map(knee) };
+    capsule, capsuleMM, skin, skinMM, outPath, stop, safe: !!stop, near, exitNerve, track: tr, knee: tr.map(knee) };
+}
+
+/** repair R3: the needle outside the meniscus: from the meniscus exit (exit.t along the path) along the path, straight on to
+ *  the skin exit (skinMM from the meniscus; else REPAIR.skinReachMM). The spoon (env.spoon) stops it: { outPath, stop
+ *  ({ p, mm } or null), near (nearest nerve / vessel to it: { name, mm, touch }), exitNerve (nearest nerve to the capsule
+ *  exit) }. Also used to redo a pass when the spoon or the incision changes (js/repair.js refreshOut). */
+export function outside(env, path, exit, capsule, skinMM) {
+  const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + len(sub(path[i], path[i - 1])));
+  const last = path[path.length - 1], dirEnd = nrm(sub(last, path[path.length - 2]));
+  let pts = [exit.k, ...path.filter((_, i) => cum[i] > exit.t), add(last, mul(dirEnd, REPAIR.skinReachMM * 0.001))];
+  if (skinMM !== null && skinMM !== undefined) pts = cutAt(pts, skinMM * 0.001);
+  const s = stopAtSpoon(env.spoon || null, pts);
+  let near = null, exitNerve = null;
+  if (env.danger) {
+    near = nearest(env.danger, s.path);
+    if (capsule) { exitNerve = nearestTo(env.danger, capsule, S => S.kind === 'nerve'); if (exitNerve) delete exitNerve.S; }
+  }
+  return { outPath: s.path, stop: s.stop, near, exitNerve };
+}
+
+/** A polyline cut L (m) along it from its start. */
+function cutAt(pts, L) {
+  const out = [pts[0]];
+  let run = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = len(sub(pts[i], pts[i - 1]));
+    if (run + d >= L) { out.push(lerp(pts[i - 1], pts[i], (L - run) / Math.max(d, 1e-12))); return out; }
+    out.push(pts[i]); run += d;
+  }
+  return out;
 }
 
 /** A stitch from two passes. Holds the tear (when tied) only if both cross it; lo..hi = where it crosses (along the tear). */
