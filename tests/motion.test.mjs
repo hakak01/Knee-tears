@@ -2,7 +2,7 @@
 // js/posefit.js solvePose with the table). Reads knee.glb: needs `cd tools/parts && npm install`. Run: node tests/motion.test.mjs
 import { readFileSync } from 'node:fs';
 import { readKnee } from '../tools/parts/kneeglb.mjs';
-import { buildPoseModel, solvePose, vertexNormals, pickNormals, poseParams, useShaft, shaftDir, useTable, mul4, invRigid } from '../js/posefit.js';
+import { buildPoseModel, solvePose, vertexNormals, pickNormals, poseParams, useShaft, shaftDir, useTable, mul4, invRigid, lerpParams, POSE_IDS, PM } from '../js/posefit.js';
 import { motionAt, laxityAt, stressedAt, slerp } from '../js/kneemotion.js';
 import { apply4 } from '../js/kneemath.js';
 
@@ -90,5 +90,33 @@ ok(Math.abs(slerp([0, 0, 0, 1], [0, 0, 0, 1], 0.3)[3] - 1) < 1e-12, 'slerp of eq
   ok(fl.every(([, ref, got]) => Math.abs(got - ref) < 0.5) && dev.every(d => Math.abs(d) < 20),
     `patella turn from a flipped start: ${fl.map(([id, ref, got]) => `${id} ${got.toFixed(1)}° (ref ${ref.toFixed(1)}°)`).join(', ')}; 0–90° within ${Math.max(...dev.map(Math.abs)).toFixed(1)}° of 0.7 × flexion`);
   ok(out.every(([, , ref, got]) => Math.abs(got - ref) < 0.3 && got > -30), `patella seat from far start shifts: ${out.map(([id, s, ref, got]) => `${id} ${s} -> ${got.toFixed(1)} mm (ref ${ref.toFixed(1)})`).join(', ')}`); }
+
+// knee-tears: PM horn position (posteromedial access): 10° flexion (adjustable), valgus stress, tibia turned OUT, MCL pie-crusting
+{ m.tibDistCart = (x, y, z) => F.tibia.dist(x, y, z);   // as js/main.js: compartment gaps cartilage to cartilage
+  const def = poseParams('pmh', { stressPct: 100 }, m.restFlex);
+  ok(POSE_IDS.length === 5 && POSE_IDS[4] === 'pmh' && def.flex === 10 && def.er === PM.erDeg && def.pc === 0 && def.open === 1 && def.turn === 0,
+    `PM horn defaults: flexion ${def.flex}°, tibia turned out ${def.er}°, full valgus stress, no pie-crust`);
+  const pm = (flex, er, pie) => solvePose(m, poseParams('pmh', { pmFlexDeg: flex, erDeg: er, pieCrust: pie, stressPct: 100 }, m.restFlex));
+  const v0 = pm(20, 0, false), vg20 = solvePose(m, poseParams('valgus', { valgusFlexDeg: 20, stressPct: 100 }, m.restFlex));
+  ok(v0.F.every((x, i) => Math.abs(x - vg20.F[i]) < 1e-12), 'PM horn with no turn-out and no pie-crust = the Valgus position at that flexion');
+  // the turn: F(er) · F(0)^-1 = a 10° turn about (nearly) the tibial long axis, femur turning IN on the tibia = tibia OUT
+  const v10 = pm(20, 10, false), D = mul4(v10.F, invRigid(v0.F)), angD = Math.acos(Math.min(1, (D[0] + D[5] + D[10] - 1) / 2)) * 180 / Math.PI;
+  const ax = [D[6] - D[9], D[8] - D[2], D[1] - D[4]], axL = Math.hypot(...ax), upDeg = Math.acos(ax[1] / axL) * 180 / Math.PI;
+  ok(Math.abs(angD - 10) < 0.05 && upDeg < 12 && Math.abs(v10.rotDeg - (v0.rotDeg - 10)) < 1e-9 && v10.erDeg === 10,
+    `turn-out 10°: femur turned ${angD.toFixed(2)}° in on the tibia, ${upDeg.toFixed(1)}° off the tibial long axis; tibial rotation ${v0.rotDeg.toFixed(1)}° -> ${v10.rotDeg.toFixed(1)}° (+ = internal)`);
+  const rows = [], gap = {}; let worstLat = 0, worstBone = Infinity, worstTendon = 0;
+  for (const flex of [10, 20, 30]) for (const er of PM.erSteps) for (const pie of [false, true]) {
+    const r = pm(flex, er, pie), c = comp(r.F); gap[`${flex}/${er}/${pie}`] = c.med;
+    worstLat = Math.max(worstLat, Math.abs(c.lat)); worstTendon = Math.max(worstTendon, Math.abs(r.tendonErrMM));
+    for (let i = 0; i < P.femur.pos.length; i += 15) worstBone = Math.min(worstBone, F.tibia.dist(...apply4(r.F, [P.femur.pos[i], P.femur.pos[i + 1], P.femur.pos[i + 2]])));
+    if (er === 0 || er === 10) rows.push(`${flex}° turn-out ${er}° pie-crust ${pie ? 'on ' : 'off'}: medial ${c.med.toFixed(1)} mm, lateral ${c.lat.toFixed(2)} mm`);
+  }
+  console.log('     ' + rows.join('\n     '));
+  ok([10, 20, 30].every(f => PM.erSteps.every(er => gap[`${f}/${er}/false`] > 0.8)) && [10, 20, 30].every(f => gap[`${f}/0/false`] > 2), 'valgus opens the medial side (> 2 mm with no turn-out; > 0.8 mm at any turn-out)');
+  const adds = [10, 20, 30].flatMap(f => PM.erSteps.map(er => gap[`${f}/${er}/true`] - gap[`${f}/${er}/false`]));
+  ok(adds.every(d => d > 2.3 && d < 3.7), `MCL pie-crusting opens the medial side ${Math.min(...adds).toFixed(1)}–${Math.max(...adds).toFixed(1)} mm more (aim 3 mm: Han 2020, Erdem 2021)`);
+  ok(worstLat < 0.4 && worstBone > -0.0005 && worstTendon < 0.1, `PM horn: lateral condyle stays on the tibia (worst ${worstLat.toFixed(2)} mm), femoral bone vs tibia closest ${(worstBone * 1000).toFixed(1)} mm, tendon length kept`);
+  const half = lerpParams(def, { ...def, er: 0, pc: 3 }, 0.5);
+  ok(Math.abs(half.er - def.er / 2) < 1e-9 && Math.abs(half.pc - 1.5) < 1e-9 && lerpParams({ flex: 0, open: 0, turn: 0 }, def, 1).er === def.er, 'moving into / out of PM horn blends the turn-out and the pie-crust opening'); }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

@@ -3,12 +3,13 @@
 // knee-tears step 1: haptics ONLY when the probe touches / moves the meniscus (and the calibration 'hold still' buzzes);
 // FPS counter on the scope monitor. Step 2A: meniscal tears (js/tear.js, Tear page): radial, vertical longitudinal,
 // bucket-handle (undisplaced / displaced), medial or lateral, anterior horn / body / posterior horn; the probe moves the torn
-// parts; buzz when the probe touches or moves a meniscus or a torn part. Kn33-box history below.
+// parts; buzz when the probe touches or moves a meniscus or a torn part. Step 2B: flap (flipped under, the probe pulls it out),
+// horizontal cleavage (the probe lifts the upper leaf) and complex / degenerative tears (same system). Kn33-box history below.
 // Kn33-box: knee arthroscopy box trainer (Meta Quest 3, WebXR passthrough). Phase 1: true knee (oks003) + headset
 // skeleton + rod calibration + box calibration + fulcrum lock; the knee sits in the box, portals on AL / AM.
 // Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (left grip grabs it),
 // contact stop (the drawn rod stops on bone / cartilage / menisci: buzz, red edge, cartilage hits), 4 knee positions
-// (left stick press: 90°, extension, valgus, figure-of-4; femur + patella move, tibia + menisci stay).
+// (left stick press: 90°, extension, valgus, figure-of-4, knee-tears: PM horn; femur + patella move, tibia + menisci stay).
 // Phase 3: soft tissue around this knee (synovium + pouch + fat pad, medial plica, ligamentum mucosum, fronds: bends away
 // from the scope and with the knee positions), probe hook on the LEFT controller (calibration: left trigger on the Probe
 // page; shaft by 2 touches with the scope tip), triangulation drill (5 targets) and a timed 9-stop diagnostic tour.
@@ -41,7 +42,7 @@ import { Tear } from './tear.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.2';   // knee-tears build step 2A (meniscal tears: radial, longitudinal, bucket-handle)
+export const APP_VERSION = '0.3.1';   // knee-tears build step 2B (+ flap, horizontal cleavage, complex / degenerative tears) + PM horn position
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -126,7 +127,7 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
 const parts = new KneeParts(knee);              // this knee with the interface the copied files expect
 // knee-tears step 2A: the meniscal tear shown now (Tear page). It replaces a meniscus mesh (room + scope copy), moves the torn
 // part on top of the meniscus slide (knee.menHook), and gives the probe the torn menisci (parts.menTouch).
-const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle past half way: one pulse
+const tear = new Tear({ knee, parts, onFlip: () => { if (S.settings.contact.buzz) xr.pulse('left', 0.55, 45); } });   // handle / flap past half way: one pulse
 parts.tear = tear;
 knee.menHook = (key, arr) => tear.onSlid(key, arr);
 const scope = new Scope({ renderer, scene, rod });   // camera + light at the rod tip, picture on the OR monitor
@@ -157,7 +158,8 @@ function poseModel() {
   useTable(!!knee.motion);
   kneePose.cur = null;                           // solve again with the table
 }
-/** Probe-hand thumbstick (LEFT unless the hands are swapped). UP / DOWN = flexion 0–90° (Flexion position; 45°/s at full
+/** Probe-hand thumbstick (LEFT unless the hands are swapped). UP / DOWN = flexion 0–90° (Flexion position, knee-tears: or the
+ *  PM horn position's own flexion; 45°/s at full
  *  tilt). LEFT / RIGHT = turn the probe hook about its shaft (180°/s; right = clockwise seen from the handle), as when the
  *  probe is twirled in the fingers. The stronger direction wins. Saved when let go. */
 let stickFlex = false, stickHook = false;
@@ -171,10 +173,11 @@ function probeStick(dt) {
   if (stickHook) { stickHook = false; pr.hookDeg = Math.round(pr.hookDeg) % 360; S.changed(); }
   const pc = S.settings.box.pose, m = kneePose.model;
   if (Math.abs(y) > 0.2 && m && kneePose.canPose()) {
-    if (pc.id !== 'flex90') { kneePose.set('flex90'); return; }
+    const key = pc.id === 'pmh' ? 'pmFlexDeg' : 'flexDeg';   // knee-tears: in the PM horn position the stick sets ITS flexion
+    if (key === 'flexDeg' && pc.id !== 'flex90') { kneePose.set('flex90'); return; }
     if (kneePose.moving()) return;
-    pc.flexDeg = Math.min(90, Math.max(0, pc.flexDeg - y * 45 * dt));   // stick up (y < 0) = more flexion
-    const prm = poseParams('flex90', pc, m.restFlex);
+    pc[key] = Math.min(90, Math.max(0, (Number.isFinite(pc[key]) ? pc[key] : 10) - y * 45 * dt));   // stick up (y < 0) = more flexion
+    const prm = poseParams(pc.id, pc, m.restFlex);
     kneePose.cur = prm; kneePose.solve(prm, true); stickFlex = true;   // straight there (no 1 s animation)
   } else if (stickFlex) { stickFlex = false; if (kneePose.cur) kneePose.solve(kneePose.cur, false); S.changed(); }
 }

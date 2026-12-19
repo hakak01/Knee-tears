@@ -1,11 +1,13 @@
 // Kn33-box headset panel: 8 pages (Rod, Box, Scope, Position, Knee, Probe, Drill, Tour) on one canvas panel (js/panel.js).
 // knee-tears step 2A: + a Tear page (js/tear.js): tear type, meniscus, location, No tear, Reset tear.
+// knee-tears step 2B: a third row of tear types on the Tear page (Flap, Horizontal, Complex); the rows below moved down.
+// knee-tears PM horn: Position page has 5 position buttons and a row for the PM horn position (flexion, turn-out, pie-crust).
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
 import { COLORS, calibSummary } from './calibration.js';
 import { postClock } from './scope.js';
-import { POSE_IDS, POSE_SHORT } from './posefit.js';
+import { POSE_IDS, POSE_SHORT, PM } from './posefit.js';
 import { HIT_STEPS } from './boxmode.js';
 import { probeSummary } from './probe.js';
 import { DRILL, REACH_STEPS } from './tri.js';
@@ -135,6 +137,9 @@ export function createMenu(a) {
   // ---- Position: flexion (any angle 0–90°), extension, valgus stress, figure-of-4 ----
   const pc = () => S.settings.box.pose;
   const setFlex = f => { pc().flexDeg = Math.min(90, Math.max(0, Math.round(f))); pc().id = 'flex90'; S.changed(); };
+  // knee-tears: PM horn position controls (each also selects that position)
+  const setPm = f => { pc().pmFlexDeg = Math.min(90, Math.max(0, Math.round(f))); pc().id = 'pmh'; S.changed(); };
+  const pmFlex = () => Math.round(Number.isFinite(pc().pmFlexDeg) ? pc().pmFlexDeg : PM.flexDeg);
   const motionText = () => {   // phase 2b: what the robot motion says at this angle (js/posefit.js solvePose)
     const r = a.kneePose.res, b = a.knee.bandInfo, L = k => (b[k] ? `${k.toUpperCase()} ${b[k].LMM.toFixed(0)} mm${b[k].sagMM > 0.3 ? ' (slack)' : ''}` : '');
     if (!r || r.rotDeg === undefined) return a.knee.motion ? '' : 'Motion table models/knee/motion.json not loaded: flexion about the condyle axis only.';
@@ -144,8 +149,8 @@ export function createMenu(a) {
   };
   const posePage = [
     T(20, 84, 560, 40, 'Knee position', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 126, 560, 56, 'Left thumbstick up / down = flexion 0–90°, press = next position. Leg holder: the tibial shaft along the front wall (hangs at 90°), femur into the box.', { size: 20, wrap: true, color: '#8fb0b8' }),
-    ...POSE_IDS.map((id, i) => B(20 + i * 142, 186, 134, 60, POSE_SHORT[id], () => a.kneePose.set(id), { active: () => pc().id === id, size: 21 })),
+    T(20, 126, 560, 56, 'Left stick up / down = flexion (Flexion or PM horn), press = next position. Leg holder: tibial shaft along the front wall.', { size: 20, wrap: true, color: '#8fb0b8' }),
+    ...POSE_IDS.map((id, i) => B(20 + i * 114, 186, 108, 60, POSE_SHORT[id], () => a.kneePose.set(id), { active: () => pc().id === id, size: 17 })),   // knee-tears: 5
     ...[0, 30, 60, 90].map((f, i) => B(20 + i * 94, 256, 86, 52, `${f}°`, () => setFlex(f), { active: () => pc().id === 'flex90' && Math.round(pc().flexDeg) === f, size: 21 })),
     B(396, 256, 88, 52, '−5°', () => setFlex(pc().flexDeg - 5), { size: 21 }),
     B(492, 256, 88, 52, '+5°', () => setFlex(pc().flexDeg + 5), { size: 21 }),
@@ -153,12 +158,18 @@ export function createMenu(a) {
     B(210, 316, 180, 52, () => `Stress ${pc().stressPct} %`, () => { pc().stressPct = next([50, 75, 100], pc().stressPct); S.changed(); }, { size: 20 }),
     // v4.5 fluid: the patella floats off the trochlea in extension (less with flexion, none from 60°)
     B(400, 316, 180, 52, () => `PF gap ${a.kneePose.fluidMM} mm`, () => a.kneePose.nextFluid(), { size: 20 }),
-    T(20, 376, 560, 60, () => a.kneePose.text(), { size: 20, wrap: true, color: COLORS.good }),
-    T(20, 438, 560, 64, () => motionText(), { size: 18, wrap: true, color: COLORS.info, lineHeight: 24 }),
-    T(20, 506, 560, 180, () => a.box.placeText() || 'Calibrate the box first (Box page).', { size: 20, wrap: true }),
-    T(20, 692, 560, 92, () => `Motion = Open Knee(s) oks003 robot data fitted to this knee (oks008). Holes: AL + AM for all (0° = flat, patella up; left knee: AL portal in AM); figure-of-4 (medial side up): right knee LOW + AL, left knee LOW-AM + AM (${KS.alAmMM.toFixed(0)} mm straight below); with TOP + TOP-AM cut, extension + valgus use them.`,
+    // knee-tears PM horn row: its flexion (left stick too, in this position), tibia turned out, MCL pie-crusting
+    B(20, 376, 88, 52, () => `PM ${pmFlex()}°`, () => setPm(pmFlex()), { active: () => pc().id === 'pmh', size: 18 }),
+    B(116, 376, 64, 52, '−5°', () => setPm(pmFlex() - 5), { size: 19 }),
+    B(188, 376, 64, 52, '+5°', () => setPm(pmFlex() + 5), { size: 19 }),
+    B(260, 376, 140, 52, () => `Turn out ${Number.isFinite(pc().erDeg) ? pc().erDeg : PM.erDeg}°`, () => { pc().erDeg = next(PM.erSteps, pc().erDeg); pc().id = 'pmh'; S.changed(); }, { size: 19 }),
+    B(408, 376, 172, 52, () => `MCL pie-crust: ${pc().pieCrust ? 'on' : 'off'}`, () => { pc().pieCrust = !pc().pieCrust; pc().id = 'pmh'; S.changed(); }, { size: 18 }),
+    T(20, 436, 560, 60, () => a.kneePose.text(), { size: 20, wrap: true, color: COLORS.good }),
+    T(20, 498, 560, 74, () => motionText(), { size: 18, wrap: true, color: COLORS.info, lineHeight: 24 }),
+    T(20, 578, 560, 120, () => a.box.placeText() || 'Calibrate the box first (Box page).', { size: 20, wrap: true }),
+    T(20, 702, 560, 114, () => `Motion = Open Knee(s) oks003 robot data fitted to this knee (oks008). Holes: AL + AM for all (0° = flat, patella up; left knee: AL portal in AM); figure-of-4 (medial side up): right knee LOW + AL, left knee LOW-AM + AM (${KS.alAmMM.toFixed(0)} mm straight below); with TOP + TOP-AM cut, extension, valgus + PM horn use them.`,
       { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
-    T(20, 792, 560, 30, () => a.tipText(), { size: 21, color: COLORS.info }),
+    T(20, 826, 560, 30, () => a.tipText(), { size: 21, color: COLORS.info }),
   ];
   // ---- Probe: calibration (LEFT trigger, same steps as the rod), shaft by 2 touches, hook turn, contact ----
   const pcal = a.probeCal, shc = a.shaft, pr = () => S.settings.probe, pv = () => (shc.active() ? shc.view() : pcal.view());
@@ -194,6 +205,9 @@ export function createMenu(a) {
     long: 'LONGITUDINAL (vertical, peripheral): a split along the rim; it looks almost normal. Hook the inner part near the rim and pull it toward the notch: it lifts and slides in. Lift off: it goes back.',
     bucket: 'BUCKET-HANDLE, in place: a long split along the rim. Hook the inner part (the handle) and pull it toward the notch. Past half way it falls into the notch and stays there.',
     bucketD: 'BUCKET-HANDLE, displaced: the handle lies in the intercondylar notch. Put the probe on it and push it back toward the rim. Past half way it drops back into place and stays.',
+    flap: 'FLAP: a small tongue flipped UNDER the meniscus; on top you see only a gap in the free edge where it was. Slip the probe tip under the free edge at the gap, hook the flap and pull it out. Past half way it stays out; push it back past half way and it hides again.',
+    horiz: 'HORIZONTAL CLEAVAGE: a split in the free edge between the upper and lower leaves (a thin line along the edge). Put the probe tip into the split from the notch side and lift: the upper leaf rises until it meets the femur (Valgus opens the medial side, Figure-of-4 the lateral: more room). Lift off: it goes back.',
+    complex: 'COMPLEX / DEGENERATIVE: a worn, frayed, irregular free edge with 4 small splits close together. Put the tip on one lip of a split and draw it sideways: that split opens. Lift off: it closes. Each split works on its own.',
   };
   const tearPage = [
     T(20, 84, 560, 40, 'Meniscal tear', { size: 30, weight: 700, color: '#ffffff' }),
@@ -203,16 +217,17 @@ export function createMenu(a) {
     ...['none', 'radial', 'long'].map((id, i) => B(20 + i * 190, 214, 180, 54, TEAR_NAME[id], () => pick('type', id), { active: () => tc().type === id, size: 21 })),
     ...['bucket', 'bucketD'].map((id, i) => B(20 + i * 285, 274, 275, 54, id === 'bucket' ? 'Bucket-handle (in place)' : 'Bucket-handle (displaced)', () => pick('type', id),
       { active: () => tc().type === id, size: 20 })),
-    T(20, 338, 560, 28, 'Meniscus', { size: 21, weight: 700, color: '#ffffff' }),
-    ...['m', 'l'].map((id, i) => B(20 + i * 285, 368, 275, 54, id === 'm' ? 'Medial' : 'Lateral', () => pick('men', id), { active: () => tc().men === id, size: 22 })),
-    T(20, 432, 560, 28, 'Location', { size: 21, weight: 700, color: '#ffffff' }),
-    ...LOCS.map((id, i) => B(20 + i * 190, 462, 180, 54, { ant: 'Anterior horn', body: 'Body', post: 'Posterior horn' }[id], () => pick('loc', id), { active: () => tc().loc === id, size: 20 })),
-    B(20, 530, 275, 56, 'Reset tear', () => tr0.reset(), { disabled: () => !tr0.active, size: 22 }),
-    B(305, 530, 275, 56, 'No tear', () => pick('type', 'none'), { active: () => tc().type === 'none', size: 22 }),
-    T(20, 598, 560, 56, () => (tc().type === 'none' ? 'Normal menisci.' : `${TEAR_NAME[tc().type]} · ${MEN_NAME[tc().men]} · ${LOC_NAME[tc().loc]}\n${tr0.active ? tr0.stateText() : tr0.msg || 'Loading the tear…'}`),
+    ...['flap', 'horiz', 'complex'].map((id, i) => B(20 + i * 190, 334, 180, 54, TEAR_NAME[id], () => pick('type', id), { active: () => tc().type === id, size: 21 })),   // step 2B
+    T(20, 396, 560, 28, 'Meniscus', { size: 21, weight: 700, color: '#ffffff' }),
+    ...['m', 'l'].map((id, i) => B(20 + i * 285, 424, 275, 54, id === 'm' ? 'Medial' : 'Lateral', () => pick('men', id), { active: () => tc().men === id, size: 22 })),
+    T(20, 486, 560, 28, 'Location', { size: 21, weight: 700, color: '#ffffff' }),
+    ...LOCS.map((id, i) => B(20 + i * 190, 514, 180, 54, { ant: 'Anterior horn', body: 'Body', post: 'Posterior horn' }[id], () => pick('loc', id), { active: () => tc().loc === id, size: 20 })),
+    B(20, 578, 275, 54, 'Reset tear', () => tr0.reset(), { disabled: () => !tr0.active, size: 22 }),
+    B(305, 578, 275, 54, 'No tear', () => pick('type', 'none'), { active: () => tc().type === 'none', size: 22 }),
+    T(20, 640, 560, 52, () => (tc().type === 'none' ? 'Normal menisci.' : `${TEAR_NAME[tc().type]} · ${MEN_NAME[tc().men]} · ${LOC_NAME[tc().loc]}\n${tr0.active ? tr0.stateText() : tr0.msg || 'Loading the tear…'}`),
       { size: 20, wrap: true, color: COLORS.good, lineHeight: 26 }),
-    T(20, 660, 560, 140, () => HOW[tc().type] || '', { size: 19, wrap: true, lineHeight: 24 }),
-    T(20, 806, 560, 60, 'Buzz = probe on the meniscus or a torn part (stronger while a torn part moves; a short pulse when a bucket-handle passes half way).',
+    T(20, 696, 560, 124, () => HOW[tc().type] || '', { size: 18, wrap: true, lineHeight: 22 }),
+    T(20, 824, 560, 44, 'Buzz = probe on the meniscus or a torn part; stronger while a torn part moves; one pulse when a bucket-handle or flap passes half way.',
       { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
   ];
   // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----

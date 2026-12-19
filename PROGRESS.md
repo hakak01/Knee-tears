@@ -52,9 +52,58 @@
 - Tests: new `tests/tear.test.mjs` (169 checks) and `tests/v2a.test.cjs` (browser: Tear page, radial drag, bucket pull,
   reset, no tear). All 11 Node + 7 browser tests pass. Calibration, box holes, knee positions, scope code untouched.
 
+### Step 2B (19 Dec 2026): flap, horizontal cleavage, complex / degenerative (rest of SPEC section A)
+- Same tear system as 2A (pre-cut full-detail meniscus, per-vertex weights, probe drag, torn-shape touch). New builder
+  `tools/parts/tears2b.mjs` (called by `tears.mjs`): 18 more meshes (flap / horiz / complex × medial / lateral × anterior horn /
+  body / posterior horn), `models/knee/tears/` now 36 files (3.1 MB), `tears.json` 36 entries. Part A's 18 files and
+  entries are byte-identical (checked). `node tears.mjs <type>` rebuilds one type and updates only its tears.json entries.
+  - Flap: a 7 mm tongue of the inner edge (up to 4 mm / 55 % of the width deep), cut obliquely from the free edge to its
+    base. STARTS FLIPPED 180° UNDER the meniscus: on top only a gap in the free edge shows (where the flap was). The fold line leans 0–22° toward
+    the flap (chosen per tear) so the hidden flap tucks ≥ 96 % under the meniscus instead of poking out past the free edge.
+    The probe takes it (from under the free edge) and pulls it out; it settles out or under, whichever is nearer (one pulse
+    at half way), like the bucket-handle.
+  - Horizontal cleavage: a 20 mm split at mid-thickness from the free edge, up to 9 mm (65 % of the width) deep; a thin
+    fish-mouth line on the edge. The probe takes the upper leaf ONLY from inside the split (not from on top) and lifts it up
+    to 25° (edge rises 2–4 mm); let go = it springs back. The lifted leaf stops at the femoral condyle: it may press 1 mm
+    into the cartilage, no more (`js/tear.js` `_femurCap`, `LEAF_SQUASH_M`); in the start position that allows about half
+    the lift, valgus / figure-of-4 should give more.
+  - Complex / degenerative: worn, irregular free edge over 26 mm (up to 1.2 mm eaten away, wavy), fibrillated surface near
+    it, and 4 small radial tears 3–4 mm deep, close together, slanted differently. Each tear's lips open on their own
+    (as the radial tear). The touch distance follows the worn edge (the worn-away tissue is free).
+- `js/tearmath.js`: flap / horizontal (bend about a hinge axis, bistable flap, horizontal takes only in the split), complex
+  (clefts + worn edge). `js/tear.js`: new types / names / status lines, femur stop for the leaf; Draco rounding of the
+  weight snapped to 0 for 2B tears (only the torn part is rewritten). Menu Tear page: third row Flap / Horizontal / Complex
+  (rows below moved down), how-to text for each. Settings accept the new types. `tools/parts/tearcut.mjs`: horizontal
+  (sheet) cuts, crack front with corners, full torn-face grid (opt-in, so 2A files do not change).
+- Tests: `tests/tear.test.mjs` 333 checks (36 tears; flap hidden / pulled out / flips back; leaf taken only in the split,
+  lifted, gap free; complex worn edge free, one cleft opens alone), new browser `tests/v2b.test.cjs` (Tear page fits, flap
+  pull-out, leaf lift + femur stop, complex cleft, choice kept after reload). All 11 Node + 8 browser tests pass.
+  Calibration, box holes, knee positions, scope code, part A tears untouched.
+
+### Extra (19 Dec 2026, owner request): PM horn knee position (posteromedial access)
+- New 5th knee position "PM horn" (Position page; left stick press cycles 90° -> extension -> valgus -> figure-of-4 -> PM horn):
+  10° flexion to start (PM −5° / +5° buttons, or left stick up / down while in it), full valgus stress (Stress button, shared
+  with Valgus), tibia turned OUT (Turn out 0 / 5 / 10 / 15 / 20°, default 10°), MCL pie-crust on / off (default off). Same
+  holes as valgus (AL + AM, or TOP + TOP-AM when both are cut). Settings: `pose.pmFlexDeg`, `erDeg`, `pieCrust`.
+- Model: oks003 motion row at that flexion; the femur turns IN on the tibia (= tibia out) about the tibial long axis through
+  the middle of the two contact centres; then the valgus turn about the lateral contact (oks003 laxity); pie-crust adds an
+  extra turn that lifts the medial side 3 mm (Han 2020 BMC Musculoskelet Disord: 2.5 -> 5.7 mm at 20° under valgus; Erdem
+  2021 Arthrosc Sports Med Rehabil: +3.2 mm mean); the lateral condyle is then re-seated on the tibia (as in the table row).
+- Numbers (Node test): medial opening 10° 2.7 mm (turn-out 0) / 2.1 mm (10°) / 1.0 mm (20°); pie-crust adds 2.7–3.1 mm
+  (10°: 5.8 / 4.9 mm). In this model turning the tibia out moves the medial femoral condyle ~3.6 mm back over the posterior
+  horn (the medial plateau comes forward) and slightly narrows the medial gap: valgus + pie-crust do the opening. Owner to judge.
+- Position page: 5 position buttons (size 17), PM horn row, texts moved down (also fixes the cut ligament line and notes).
+- Tests: motion test +7 checks (defaults, = Valgus with no turn / pie-crust, 10° turn about the tibial axis, gaps, pie-crust
+  +3 mm, no bone overlap, blending), box test +1 (holes), new browser `tests/vpm.test.cjs` (page layout / label fit, PM horn,
+  +5°, stick, pie-crust, turn-out, kept after reload); phase2 test: stick press now passes PM horn before 90°.
+  All 11 Node + 9 browser tests pass. Calibration, box holes of the other positions, tears, scope code untouched.
+
 ## Next
-- Owner: test step 2A on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while probing.
-- Step 2B (only after the owner says go): flap, horizontal cleavage, complex / degenerative tears (rest of SPEC section A).
+- Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
+  turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
+- Owner: test steps 2A + 2B on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while
+  probing (complex and horizontal tears move more vertices than a flap).
+- Step 3 (only after the owner says go): root anchors + root tears (SPEC section B, LaPrade types 1–5).
 - Owner (from step 1): check FPS with the scope IN the joint. If < 72, ideas (ASK first): Knee look HIDDEN in MR, smaller
   scope picture, more lightening.
 
@@ -73,3 +122,11 @@
 - Tears: the probe touch near a moved torn part costs more (~12 µs per check in Node, ~50 µs desktop Chrome; the box stop
   asks ~50× per frame): check FPS on the Quest while probing a displaced handle.
 - Tears are pre-made for the true knee size and scaled with "average man" size (×0.95) at load (fine: all scaled alike).
+- 2A radial tears: Draco rounds the "does not move" weight to a tiny non-zero number, so ALL ~21k meniscus vertices (and
+  their normals) are rewritten when a lip moves (only ~7k need it). 2B snaps these to 0; 2A was left as it was (owner's
+  rule). A one-line fix in `js/tear.js` `_geometry` if the radial tear lowers FPS: ASK the owner first.
+- Flap: the base folds 180° in 1.2 mm, so the fold looks like a rounded knuckle (edges near the base stretch 2–4 mm). The
+  hidden flap lies up to ~1–2 mm inside the tibial cartilage in places (the meniscus is not lifted); not seen.
+- Horizontal: with the split closed its torn faces lie inside the meniscus (the touch sees solid there except at the mouth,
+  where the probe can enter). The leaf stop only checks ~16 points along the leaf (its highest when lifted).
+- `node tears.mjs plan` still draws only the 2A cut lines.

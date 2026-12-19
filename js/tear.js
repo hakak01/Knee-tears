@@ -9,6 +9,10 @@
 //   part is solid. The intact field stays for the knee positions and the scope lens (js/kneepose.js, js/scope.js).
 // - update(): the real probe tip takes / moves / lets go of the torn part (js/tearmath.js dragStep). speedMMs = how fast
 //   the held tissue moves (js/contact.js buzzes while it moves); onFlip() = a bucket-handle went past half way (one pulse).
+// knee-tears step 2B: three more tears from the same system: a FLAP (starts flipped under the meniscus; the probe pulls it
+// back out; it settles out or under like the bucket-handle, with the same half-way pulse), a HORIZONTAL cleavage (the probe
+// enters the split and lifts the upper leaf; the leaf stops at the femoral condyle: _femurCap) and a COMPLEX / degenerative
+// tear (worn, irregular free edge + 4 small radial clefts whose lips the probe can open).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -19,10 +23,14 @@ import { gradient } from './sdf.js';
 
 const DIR = 'models/knee/';
 const DRACO = 'https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/libs/draco/gltf/';
-export const TEAR_TYPES = ['none', 'radial', 'long', 'bucket', 'bucketD'];   // bucketD = bucket-handle, displaced
-export const TEAR_NAME = { none: 'No tear', radial: 'Radial', long: 'Longitudinal', bucket: 'Bucket-handle', bucketD: 'Bucket displaced' };
+export const TEAR_TYPES = ['none', 'radial', 'long', 'bucket', 'bucketD', 'flap', 'horiz', 'complex'];   // bucketD = bucket-handle, displaced
+export const TEAR_NAME = { none: 'No tear', radial: 'Radial', long: 'Longitudinal', bucket: 'Bucket-handle', bucketD: 'Bucket displaced',
+  flap: 'Flap', horiz: 'Horizontal', complex: 'Complex' };
 export const TEAR_LONG = { none: 'No tear', radial: 'radial tear', long: 'vertical longitudinal tear (peripheral)', bucket: 'bucket-handle tear (undisplaced)',
-  bucketD: 'bucket-handle tear (displaced into the notch)' };
+  bucketD: 'bucket-handle tear (displaced into the notch)', flap: 'flap tear (flipped under the meniscus)', horiz: 'horizontal cleavage tear',
+  complex: 'complex / degenerative tear' };
+const NEW2B = { flap: 1, horiz: 1, complex: 1 };   // knee-tears step 2B types
+export const LEAF_SQUASH_M = 0.001;                  // step 2B: a lifted horizontal leaf may press this far into the femur (m)
 export const MEN_NAME = { m: 'medial', l: 'lateral' };
 export const LOCS = ['ant', 'body', 'post'];
 export const LOC_NAME = { ant: 'anterior horn', body: 'body', post: 'posterior horn' };
@@ -82,6 +90,7 @@ export class Tear {
     const moved = [];
     for (let i = 0; i < g.W.length; i++) if (g.W[i] !== 0) moved.push(i);
     this.cur = { choice: ch, model, key, geo, W: g.W, A: g.A, rest: g.rest, slid: g.rest.slice(), moved: Uint32Array.from(moved), nrm: g.nrm || (g.nrm = normalPlan(geo, moved)) };
+    if (model.type === 'horiz') this.cur.leafPts = leafSamples(model, g.rest, g.W, g.A);   // step 2B: the leaf's highest points
     this.st = { state: model.rest.slice(), take: null, speed: 0 };
     this._lastState = null;
     this._setMesh(key, geo, g.rest);
@@ -101,6 +110,7 @@ export class Tear {
     if (s !== 1) geo.scale(s, s, s);
     const uv = geo.attributes.uv, n = geo.attributes.position.count, W = new Float32Array(n), A = new Float32Array(n);
     for (let i = 0; i < n; i++) { W[i] = uv.getX(i); A[i] = uv.getY(i) * 100 * 0.001 * s; }   // (w, a/100 mm) -> a in metres
+    if (NEW2B[t.type]) for (let i = 0; i < n; i++) if (Math.abs(W[i]) < 0.001) W[i] = 0;   // step 2B: Draco's rounding is not "moving"
     geo.deleteAttribute('uv');                            // not a texture: the scope's meniscus look must not read it
     geo.computeVertexNormals();
     geo.computeBoundingSphere(); geo.boundingSphere.radius += 0.04 * s;   // the moving part stays inside it (no culling)
@@ -185,6 +195,30 @@ export class Tear {
     F.stamp++;
   }
 
+  /** Step 2B, horizontal cleavage: the lifted upper leaf stops at the femoral condyle (pose now). was = the lift before
+   *  this frame. The leaf's highest points (leafPts) may press LEAF_SQUASH_M into the femur's cartilage (both are soft; the
+   *  femur already sits on the meniscus) beyond where they were with the split closed (or 0.2 mm off it), no more. A valgus
+   *  (medial) or figure-of-4 (lateral) position opens the joint: more room to lift. */
+  _femurCap(was) {
+    const c = this.cur, K = this.knee, B = K.sdf && K.sdf.fields, x = this.st.state[0];
+    if (!B || !B.femur || !K.femInv || !(x > was) || !(x > 0.005)) return;
+    const fi = K.femInv.elements, S = c.slid, R = c.rest, off = [0, 0, 0], pr = [0, 0, 0], st = [0];
+    const femAt = (px, py, pz) => B.femur.dist(fi[0] * px + fi[4] * py + fi[8] * pz + fi[12], fi[1] * px + fi[5] * py + fi[9] * pz + fi[13], fi[2] * px + fi[6] * py + fi[10] * pz + fi[14]);
+    const gap = (lift, i) => {   // femur distance of leaf point i at this lift (slid mesh = knee frame)
+      st[0] = lift; pr[0] = R[3 * i]; pr[1] = R[3 * i + 1]; pr[2] = R[3 * i + 2];
+      vertexOffset(c.model, st, pr, c.W[i], c.A[i], off);
+      return femAt(S[3 * i] + off[0], S[3 * i + 1] + off[1], S[3 * i + 2] + off[2]);
+    };
+    const key = `${this.shiftZ()},${fi.join()}`;   // the floor: how near each point may come (new pose = new floor)
+    if (c.leafKey !== key) { c.leafKey = key; c.leafFloor = c.leafPts.map(i => Math.min(gap(0, i), 0.0002 * KS.s) - LEAF_SQUASH_M * KS.s); }
+    const ok = lift => c.leafPts.every((i, k) => gap(lift, i) >= c.leafFloor[k]);
+    if (ok(x)) return;
+    let lo = ok(was) ? was : 0, hi = x;
+    for (let it = 0; it < 8; it++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+    this.st.speed *= Math.max(0, (lo - was) / (x - was));
+    this.st.state[0] = lo;
+  }
+
   // ---------- probe ----------
   /** Knee-frame point -> the torn meniscus's rest frame (slide undone). */
   toRest(p) { return [p[0], p[1], p[2] + this.shiftZ()]; }
@@ -210,7 +244,8 @@ export class Tear {
     if (!c || !this.knee.sdf) return [];
     const M = this.knee.sdf.fields.menisci, men = q => M.dist(q[0], q[1], q[2]);
     const r = tip && (tip[0] >= 0) === (c.key === 'meniscus_m') ? this.toRest(tip) : null;
-    const ev = dragStep(c.model, this.st, r, dt, p => tearDist(c.model, this.st.state, p, men));
+    const was = this.st.state[0], ev = dragStep(c.model, this.st, r, dt, p => tearDist(c.model, this.st.state, p, men));
+    if (c.leafPts) this._femurCap(was);
     this.speedMMs = this.st.speed * 1000;
     if (ev.includes('flip') && this.c.onFlip) this.c.onFlip();
     this.apply();
@@ -227,8 +262,27 @@ export class Tear {
     const s = this.st.state, held = this.held ? ' · HELD by the probe' : '';
     if (c.model.radial) return `Gap at the free edge ${((2 * c.model.radial.base + s[0] + s[1]) * c.model.radial.gap * 1000).toFixed(1)} mm${held}`;
     if (c.model.type === 'bucket') return `Handle ${s[0] >= 0.99 ? 'IN THE NOTCH' : s[0] <= 0.01 ? 'in place' : `${(s[0] * 100).toFixed(0)} % of the way to the notch`}${held}`;
+    if (c.model.type === 'flap') return `Flap ${s[0] >= 0.99 ? 'HIDDEN under the meniscus' : s[0] <= 0.01 ? 'OUT, in view' : `${((1 - s[0]) * 100).toFixed(0)} % out`}${held}`;
+    if (c.model.type === 'horiz') return `Upper leaf ${s[0] <= 0.01 ? 'down (split closed)' : `lifted ${(s[0] * 100).toFixed(0)} %`}${held}`;
+    if (c.model.complex) {
+      const C = c.model.complex.clefts, g = C.map((r, k) => (2 * r.base + s[2 * k] + s[2 * k + 1]) * r.gap * 1000);
+      return `Worn edge, ${C.length} small tears · widest gap ${Math.max(...g).toFixed(1)} mm${held}`;
+    }
     return `Inner part ${s[0] <= 0.01 ? 'in place' : `lifted ${(s[0] * 100).toFixed(0)} %`}${held}`;
   }
+}
+
+/** Step 2B, horizontal: per 1 mm along the split, the leaf vertex that is highest when fully lifted (for _femurCap). */
+function leafSamples(model, rest, W, A) {
+  const best = new Map(), off = [0, 0, 0], p = [0, 0, 0], full = [1];
+  for (let i = 0; i < W.length; i++) {
+    if (!(W[i] > 0.6)) continue;
+    p[0] = rest[3 * i]; p[1] = rest[3 * i + 1]; p[2] = rest[3 * i + 2];
+    vertexOffset(model, full, p, W[i], A[i], off);
+    const k = Math.round(A[i] / (0.001 * KS.s)), y = p[1] + off[1], b = best.get(k);
+    if (!b || y > b.y) best.set(k, { i, y });
+  }
+  return [...best.values()].map(b => b.i);
 }
 
 // ---------- normals of the moving part only (the rest of the mesh keeps its normals) ----------
@@ -260,5 +314,5 @@ function partialNormals(geo, plan) {
   for (const i of plan.verts) { const l = Math.hypot(A[3 * i], A[3 * i + 1], A[3 * i + 2]) || 1; A[3 * i] /= l; A[3 * i + 1] /= l; A[3 * i + 2] /= l; }
   N.needsUpdate = true;
 }
-export const _test = { normalPlan, partialNormals };
+export const _test = { normalPlan, partialNormals, leafSamples };
 void THREE;

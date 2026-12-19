@@ -1,5 +1,6 @@
 // Box mode step 3: knee positions (SPEC.md "Positions"). 90° flexion (as scanned), full extension, valgus at 20–30°
-// flexion (medial opens), figure-of-4 (90° + varus, lateral opens). Where the knee lies in the box is js/boxmode.js kneeT():
+// flexion (medial opens), figure-of-4 (90° + varus, lateral opens). knee-tears: + PM horn (10°+ flexion, valgus, tibia turned
+// out, optional MCL pie-crusting; js/posefit.js PM). Where the knee lies in the box is js/boxmode.js kneeT():
 // Kn33-box v4.0: a leg holder (femur level, the tibia tilts with cur.flex: 0° = flat, patella up); figure-of-4 turns the knee
 // about the femur, medial side up (cur.turn, boxmath kneePlacement): on LOW + AL (left knee LOW-AM + AM); TOP + TOP-AM when cut. Switched on the "Knee position" page or
 // with the LEFT thumbstick press; each change is animated over ~1 s. The tibia stays; the femur and patella move
@@ -12,7 +13,9 @@ import { FLUID } from './kneemath.js';
 
 export const FLUID_STEPS = [0, 3, 6, 9, 12];   // v4.5 Position page "PF gap" button (mm, patella off the trochlea at 0°)
 
-const same = (a, b) => !!a && !!b && Math.abs(a.flex - b.flex) < 1e-6 && Math.abs(a.open - b.open) < 1e-6 && Math.abs(a.turn - b.turn) < 1e-6;
+// knee-tears: + the PM horn turn-out (er) and pie-crust opening (pc) (absent = 0)
+const same = (a, b) => !!a && !!b && Math.abs(a.flex - b.flex) < 1e-6 && Math.abs(a.open - b.open) < 1e-6 && Math.abs(a.turn - b.turn) < 1e-6 &&
+  Math.abs((a.er || 0) - (b.er || 0)) < 1e-6 && Math.abs((a.pc || 0) - (b.pc || 0)) < 1e-6;
 
 export class KneePose {
   constructor(parts) {
@@ -114,6 +117,7 @@ export class KneePose {
     const r = this.res, flex = r ? r.flexDeg : m.restFlex, open = r ? r.openMM : 0;
     return `${POSE_NAMES[this.cfg.id]}${this.anim ? ' (moving…)' : ''}: flexion ${flex.toFixed(0)}°` +
       (Math.abs(open) > 0.3 ? ` · ${open > 0 ? 'medial' : 'lateral'} side open ${Math.abs(open).toFixed(1)} mm` : ' · both sides in contact') +
-      (r && m.level ? ` · gaps med ${r.gapMM.med.toFixed(1)} / lat ${r.gapMM.lat.toFixed(1)} mm` : '');   // where it lies: box.placeText()
+      (r && m.level ? ` · gaps med ${r.gapMM.med.toFixed(1)} / lat ${r.gapMM.lat.toFixed(1)} mm` : '') +   // where it lies: box.placeText()
+      (this.cfg.id === 'pmh' && r && r.erDeg !== undefined ? ` · tibia turned out ${r.erDeg.toFixed(0)}° · MCL ${r.pcMM > 0.05 ? 'pie-crusted' : 'intact'}` : '');   // knee-tears
   }
 }

@@ -12,12 +12,22 @@
 // js/kneepose.js imports from here instead of ./posemath.js (that is the only change to it).
 export * from './posemath.js';
 import { dir4, rotLine, mul4, apply4, shift4, gaps, solvePose as solveFlexAxis, PAT_RATIO, buildPoseModel as buildBase } from './posemath.js';
-import { stressedAt } from './kneemotion.js';
+import { stressedAt, motionAt } from './kneemotion.js';
 import { FLUID, extFade } from './kneemath.js';
 
 const DEG = Math.PI / 180;
-export const POSE_NAMES = { flex90: 'Flexion', ext: 'Full extension (0°)', valgus: 'Valgus stress (opens medial)', fig4: 'Figure-of-4 (varus, opens lateral)' };
-export const POSE_SHORT = { flex90: 'Flexion', ext: 'Extension', valgus: 'Valgus', fig4: 'Figure-of-4' };
+// knee-tears: a 5th position, 'pmh' = posteromedial (PM horn) access: slight flexion (10°, more with the buttons / left stick),
+// valgus stress, the tibia turned OUT (external rotation), optional MCL pie-crusting (more medial opening). Same holes as valgus.
+export const POSE_IDS = ['flex90', 'ext', 'valgus', 'fig4', 'pmh'];
+export const POSE_NAMES = { flex90: 'Flexion', ext: 'Full extension (0°)', valgus: 'Valgus stress (opens medial)', fig4: 'Figure-of-4 (varus, opens lateral)',
+  pmh: 'PM horn (valgus + tibia turned out)' };
+export const POSE_SHORT = { flex90: 'Flexion', ext: 'Extension', valgus: 'Valgus', fig4: 'Figure-of-4', pmh: 'PM horn' };
+// knee-tears PM horn position: start flexion (°), tibial external rotation steps (°, Position page button), and the extra
+// medial opening of MCL pie-crusting at full valgus stress (mm): +3.2 mm at 20° flexion under valgus (2.5 -> 5.7 mm, Han 2020,
+// BMC Musculoskelet Disord, doi:10.1186/s12891-020-03336-9), mean +3.2 mm (2–5) (Erdem 2021, Arthrosc Sports Med Rehabil,
+// doi:10.1016/j.asmr.2020.08.005). Valgus + tibial external rotation in slight flexion for the posteromedial compartment:
+// Shaver & Johnson 2008, Orthopedics, doi:10.3928/01477447-20081201-22.
+export const PM = { flexDeg: 10, erDeg: 10, erSteps: [0, 5, 10, 15, 20], pieMM: 3 };
 
 let TABLE = true;
 /** js/main.js: is the motion table loaded (stress positions) or not (posemath's mm positions)? */
@@ -28,7 +38,16 @@ export function poseParams(id, cfg, restFlex, table = TABLE) {
   if (id === 'ext') return { flex: table ? 0 : restFlex, open: 0, turn: 0 };   // table: the robot's 0°; else the MRI pose
   if (id === 'valgus') return { flex: cfg.valgusFlexDeg, open: table ? st : cfg.valgusMM, turn: 0 };
   if (id === 'fig4') return { flex: 90, open: table ? -st : -cfg.varusMM, turn: 1 };
+  if (id === 'pmh') {   // knee-tears: er (° tibia turned out) and pc (mm extra medial opening) need the motion table
+    const er = Number.isFinite(cfg.erDeg) ? cfg.erDeg : PM.erDeg;
+    return { flex: Number.isFinite(cfg.pmFlexDeg) ? cfg.pmFlexDeg : PM.flexDeg, open: table ? st : cfg.valgusMM, turn: 0, er, pc: cfg.pieCrust ? PM.pieMM : 0 };
+  }
   return { flex, open: 0, turn: 0 };                                // Flexion: the slider / left stick angle
+}
+/** knee-tears: posemath's smooth step between two positions, + the PM horn turn-out (er) and pie-crust opening (pc). */
+export function lerpParams(a, b, k) {
+  const e = k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), L = (x, y) => (x || 0) + ((y || 0) - (x || 0)) * e;
+  return { flex: L(a.flex, b.flex), open: L(a.open, b.open), turn: L(a.turn, b.turn), er: L(a.er, b.er), pc: L(a.pc, b.pc) };
 }
 
 /** posemath's model + a denser patellar cartilage sample (every 2nd vertex) for seating the patella on the trochlea:
@@ -110,8 +129,19 @@ function patellaFor(m, F, guess, lift = 0) {
  */
 export function solvePose(m, prm, { fast = false, prevPhi = null } = {}) {
   if (!m.motion) return solveFlexAxis(m, prm, { fast, prevPhi });
-  const r = stressedAt(m.motion, prm.flex, prm.open), g = gaps(m.tibDistCart ? { ...m, tibDist: m.tibDistCart } : m, r.F, fast ? m.Sfast : m.S);
-  const out = { F: r.F, P: r.F, flexDeg: r.flex, rotDeg: r.rotDeg, laxDeg: r.laxDeg, gapMM: { med: g.med * 1000, lat: g.lat * 1000 },
+  const er = prm.er || 0, pc = prm.pc || 0, S = fast ? m.Sfast : m.S, M = m.tibDistCart ? { ...m, tibDist: m.tibDistCart } : m;
+  const r = stressedAt(m.motion, prm.flex, prm.open, er, pc);
+  if (er || pc) {   // knee-tears PM horn: the lateral condyle sits on the tibia as in the table (no sinking in, no lifting off)
+    const want = gaps(M, motionAt(m.motion, prm.flex).F, S).lat;
+    for (let it = 0; it < 4; it++) {
+      const d = want - gaps(M, r.F, S).lat;
+      if (!Number.isFinite(d) || Math.abs(d) < 2e-5) break;
+      r.F = mul4(shift4(m.tib.u.map(x => x * d)), r.F);
+    }
+  }
+  const g = gaps(M, r.F, S);
+  // rotDeg: the table's tibial rotation (+ = internal, vs 0°) minus the PM horn turn-out; erDeg = that turn-out
+  const out = { F: r.F, P: r.F, flexDeg: r.flex, rotDeg: r.rotDeg - er, erDeg: er, pcMM: pc, laxDeg: r.laxDeg, gapMM: { med: g.med * 1000, lat: g.lat * 1000 },
     openMM: (g.med - g.lat) * 1000, phi: 0, phiDeg: 0, tendonErrMM: 0, patShiftMM: 0 };
   // v4.4: the patella turn = the tendon-length root nearest the EXPECTED turn (PAT_RATIO × flexion). The last frame's turn is
   // used only while it is near that: from it alone a slow frame (a big flexion step) could land on a 2nd root ~80° further

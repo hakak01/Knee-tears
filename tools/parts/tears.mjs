@@ -6,7 +6,9 @@
 //                                − the other lip), a = its place along the tear (mm). Used by js/tear.js; not a texture.
 //   models/knee/tears.json       the list of tears + what js/tear.js needs to move the torn parts (frame, cut line, notch target).
 // Tears (SPEC A, step 2 part A): radial, vertical longitudinal (peripheral), bucket-handle (one geometry: undisplaced and
-// displaced are its two states). Each on the medial or lateral meniscus, at the anterior horn, body or posterior horn.
+// displaced are its two states). Part B (tools/parts/tears2b.mjs): flap, horizontal cleavage, complex / degenerative.
+// Each on the medial or lateral meniscus, at the anterior horn, body or posterior horn. `node tears.mjs flap` = only the tears
+// whose id starts with "flap" (only their entries of tears.json are replaced).
 // Millimetres here, knee frame (+x medial, +y up the tibia, +z front). `node tears.mjs plan` = only draw the plan (scratch SVG).
 import fs from 'fs';
 import path from 'path';
@@ -16,6 +18,7 @@ import { KHRDracoMeshCompression } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import { readKnee } from './kneeglb.mjs';
 import { plateauFrame, meniscusChart, closestOnLine, lineLen, lineAt, slitCut, edgeCheck, fray, hash, V3 } from './tearcut.mjs';
+import { makeFlap, makeHoriz, makeComplex, FLAP, HORIZ, COMPLEX } from './tears2b.mjs';   // knee-tears step 2B
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'models/knee/tears');
@@ -114,9 +117,17 @@ async function plan(parts, outFile) {
 }
 
 // ---------- one tear ----------
+const MAKE2B = { flap: makeFlap, horiz: makeHoriz, complex: makeComplex };   // knee-tears step 2B (tools/parts/tears2b.mjs)
 function makeTear(parts, sdf, mk, type, lk) {
   const key = MEN[mk], m = parts[key], P = Float64Array.from(m.pos, x => x * 1000), f = plateauFrame(P), ch = meniscusChart(P, f);
   const s0 = LOC[lk];
+  if (MAKE2B[type]) {
+    const seed = { m: 1, l: 2 }[mk] * 10 + { post: 1, body: 2, ant: 3 }[lk] + { flap: 100, horiz: 200, complex: 300 }[type];
+    const r = MAKE2B[type]({ P, m, f, ch, s0, mk, lk, seed, sdf });
+    const json = { id: `${type}-${mk}-${lk}`, type, men: key, loc: lk, file: `tears/${type}-${mk}-${lk}.glb`,
+      frame: { o: v4(f.o), n: v4(f.n), ex: v4(f.ex), ez: v4(f.ez) }, ...r.json, counts: { ...r.counts, edges: edgeCheck(r.R.T) } };
+    return { json, R: r.R, W: r.W, AA: r.AA };
+  }
   const cut = type === 'radial' ? radialCut(P, f, ch, s0)
     : type === 'long' ? (() => { const c0 = arcCut(P, f, ch, LONG.rho, 0, 1), am = closestOnLine(c0.line, c0.A, ch.point(s0, LONG.rho)).a;
       const c = arcCut(P, f, ch, LONG.rho, 0, 1); c.a0 = am - LONG.lenMM / 2; c.a1 = am + LONG.lenMM / 2; c.slit = x => x > c.a0 && x < c.a1; return c; })()
@@ -261,7 +272,7 @@ if (process.argv[2] === 'plan') {
   fs.mkdirSync(OUT, { recursive: true });
   const list = [];
   const only = process.argv[2];
-  for (const type of ['radial', 'long', 'bucket']) for (const mk of ['m', 'l']) for (const lk of ['post', 'body', 'ant']) {
+  for (const type of ['radial', 'long', 'bucket', 'flap', 'horiz', 'complex']) for (const mk of ['m', 'l']) for (const lk of ['post', 'body', 'ant']) {
     const id = `${type}-${mk}-${lk}`;
     if (only && !id.startsWith(only)) continue;
     const { json, R, W, AA } = makeTear(parts, sdf, mk, type, lk);
@@ -272,10 +283,17 @@ if (process.argv[2] === 'plan') {
     if (e.open || e.nonManifold || e.inconsistent) throw new Error(`${id}: the torn meniscus is not a clean closed surface`);
     list.push(json);
   }
+  if (only && list.length) {   // knee-tears step 2B: a partial run updates its own entries of tears.json (the others stay)
+    const file = path.join(ROOT, 'models/knee/tears.json'), doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const t of list) { const i = doc.tears.findIndex(x => x.id === t.id); if (i >= 0) doc.tears[i] = t; else doc.tears.push(t); }
+    fs.writeFileSync(file, JSON.stringify(doc));
+    console.log(`tears.json: ${list.length} of ${doc.tears.length} tears updated`);
+  }
   if (!only) {
-    const doc = { note: 'knee-tears step 2A: pre-made meniscal tears (tools/parts/tears.mjs). mm, knee frame (+x medial, +y up, +z front).',
-      types: { radial: 'Radial', long: 'Vertical longitudinal (peripheral)', bucket: 'Bucket-handle' }, menisci: MEN, locations: LOC_NAME,
-      params: { RADIAL, LONG, BUCKET }, tears: list };
+    const doc = { note: 'knee-tears steps 2A + 2B: pre-made meniscal tears (tools/parts/tears.mjs, tears2b.mjs). mm, knee frame (+x medial, +y up, +z front).',
+      types: { radial: 'Radial', long: 'Vertical longitudinal (peripheral)', bucket: 'Bucket-handle', flap: 'Flap (oblique, flips under)',
+        horiz: 'Horizontal cleavage', complex: 'Complex / degenerative' }, menisci: MEN, locations: LOC_NAME,
+      params: { RADIAL, LONG, BUCKET, FLAP, HORIZ, COMPLEX }, tears: list };
     fs.writeFileSync(path.join(ROOT, 'models/knee/tears.json'), JSON.stringify(doc));
     console.log(`tears.json: ${list.length} tears`);
   }

@@ -145,6 +145,8 @@ ok(res && !res.ok, 'moving hand: not ok');
   const fl = boxFrame(al, am, low, [0.02, 1.3, 1.0], { lam: [0.048, -0.048, 0] });
   ok(siteFor('fig4', fb, 0.048, false) === 'low' && siteFor('fig4', fb, 0.048, true) === 'front' && siteFor('fig4', fl, 0.048, true) === 'low', 'figure-of-4 site: LOW for the right knee; LOW-AM (when cut) for the left');
   ok(siteFor('ext', fl, 0.048) === 'front' && siteFor('ext', boxFrame(al, am, low, null, { top: [0, 0.05, -0.05], tam: [0.048, 0.05, -0.05] }), 0.048) === 'top', 'extension: TOP + TOP-AM only when both are cut');
+  { const ft = boxFrame(al, am, low, null, { top: [0, 0.05, -0.05], tam: [0.048, 0.05, -0.05] });   // knee-tears PM horn: as valgus
+    ok(siteFor('pmh', fl, 0.048) === 'front' && siteFor('pmh', ft, 0.048) === 'top' && siteFor('valgus', ft, 0.048) === 'top', 'PM horn position: AL + AM, or TOP + TOP-AM when both are cut (as valgus)'); }
   const f4r = kneePlacement(fl, tib, PORTAL_DEFAULT_MM, 'low', { turn: 1 }), f4l = kneePlacement(fl, tib, PORTAL_DEFAULT_MM, 'low', { side: 'left', turn: 1 });
   const medUp = q => [0, 3, 6].map(r => q.R[r] * tib.e2[0] + q.R[r + 1] * tib.e2[1] + q.R[r + 2] * tib.e2[2])[1];
   ok(f4r.ids.al === 'low' && f4r.ids.am === 'al' && f4r.errMM.al < 1e-6 && f4r.errMM.am < 1 && medUp(f4r) > 0.99, `right figure-of-4: AL portal in LOW, AM portal on AL (${f4r.errMM.am.toFixed(1)} mm), medial up`);

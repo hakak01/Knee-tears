@@ -73,11 +73,24 @@ export function mul4(A, B) {
  * Femur pose at flexion f with a valgus / varus stress: stress +1 = the full valgus laxity (medial opens: the femur turns
  * about the front-back axis through the LATERAL contact), −1 = the full varus laxity (lateral opens, pivot = medial
  * contact); in between = that part of it. Returns motionAt(...) plus laxDeg (+ valgus, − varus).
+ * knee-tears: erDeg = tibial external rotation (degrees) before the stress, extraMM = extra medial opening (MCL pie-crusting);
+ * both 0 = exactly as before. Also returns erDeg.
  */
-export function stressedAt(motion, f, stress = 0) {
+export function stressedAt(motion, f, stress = 0, erDeg = 0, extraMM = 0) {
   const r = motionAt(motion, f), L = laxityAt(motion, f), s = clamp(stress, -1, 1);
-  const deg = s >= 0 ? s * L.valgus : s * L.varus;   // + valgus: the medial side of the femur rises (turn +z)
-  if (Math.abs(deg) < 1e-6) return { ...r, laxDeg: 0 };
-  const T = turnAbout(deg > 0 ? r.cL : r.cM, [0, 0, 1], deg * DEG);
-  return { ...r, F: mul4(T, r.F), laxDeg: deg };
+  // knee-tears PM horn position: first the tibia turns OUT by erDeg (external rotation) about its long axis (+y) through the
+  // middle of the two contact centres = the femur turns IN on the tibia. The lateral contact turns with the femur.
+  let F = r.F, cL = r.cL;
+  if (erDeg) {
+    const E = turnAbout([(r.cM[0] + r.cL[0]) / 2, 0, (r.cM[2] + r.cL[2]) / 2], [0, 1, 0], erDeg * DEG);
+    F = mul4(E, F);
+    cL = [0, 1, 2].map(i => E[i] * r.cL[0] + E[4 + i] * r.cL[1] + E[8 + i] * r.cL[2] + E[12 + i]);
+  }
+  // knee-tears: extraMM (MCL pie-crusting) = this much more medial opening at full valgus stress (an extra turn about the
+  // lateral contact that lifts the medial contact centre by extraMM)
+  const extra = extraMM > 0 ? Math.atan(extraMM / 1000 / Math.abs(r.cM[0] - r.cL[0])) / DEG : 0;
+  const deg = s >= 0 ? s * (L.valgus + extra) : s * L.varus;   // + valgus: the medial side of the femur rises (turn +z)
+  if (Math.abs(deg) < 1e-6) return { ...r, F, laxDeg: 0, erDeg };
+  const T = turnAbout(deg > 0 ? cL : r.cM, [0, 0, 1], deg * DEG);
+  return { ...r, F: mul4(T, F), laxDeg: deg, erDeg };
 }

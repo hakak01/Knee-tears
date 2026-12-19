@@ -160,7 +160,8 @@ export function defaults() {
     // showName = the case name on the OR monitor (off = find it yourself); buzz = probe buzz when it takes / loses a torn piece
     disease: { caseId: 'none', aclId: 'intact', showName: true, buzz: true },
     // knee-tears step 2A (js/tear.js, Tear page): the meniscal tear shown. type 'none' | 'radial' | 'long' | 'bucket' |
-    // 'bucketD' (bucket-handle displaced into the notch); men 'm' (medial) | 'l' (lateral); loc 'ant' | 'body' | 'post'
+    // 'bucketD' (bucket-handle displaced into the notch) | step 2B: 'flap' | 'horiz' (horizontal cleavage) | 'complex';
+    // men 'm' (medial) | 'l' (lateral); loc 'ant' | 'body' | 'post'
     tear: { type: 'none', men: 'm', loc: 'post' },
     // BOX MODE (js/boxmode.js, SPEC "Box mode"): on = portal box trainer instead of the Sawbones knee (default off).
     // cal = touched hole centres in the room (m) + front inward direction; results = re-touch checks, last 20.
@@ -183,11 +184,12 @@ export function defaults() {
       results: [],
       // step 2: knee portal points in the tibia frame (mm: medial, proximal, anterior from the joint centre)
       portals: { al: [-24, 12, 32], am: [24, 12, 32] },
-      // step 3 (js/kneepose.js): knee position id (flex90 | ext | valgus | fig4), medial opening in valgus (mm), lateral
+      // step 3 (js/kneepose.js): knee position id (flex90 | ext | valgus | fig4 | pmh), medial opening in valgus (mm), lateral
       // opening in figure-of-4 (mm), flexion for the valgus position (degrees); level (v24.0) = both condyles sit on the
       // tibia (the scan has the lateral condyle lifted 5–7 mm at 90°; false = as scanned)
       // v4.5 fluidMM = the distended knee's gap between patella and trochlea at 0° (less with flexion, none from 60°)
-      pose: { id: 'flex90', valgusMM: 4, varusMM: 4, valgusFlexDeg: 25, level: true, fluidMM: 6 },
+      // knee-tears: PM horn position (id 'pmh', js/posefit.js PM): its flexion (°), tibial external rotation (°), MCL pie-crusting
+      pose: { id: 'flex90', valgusMM: 4, varusMM: 4, valgusFlexDeg: 25, level: true, fluidMM: 6, pmFlexDeg: 10, erDeg: 10, pieCrust: false },
       // step 4 (contact, js/boxmode.js): on = the drawn scope / probe stop on the virtual bone + cartilage (and the scope on the
       // menisci); hitMM = pushing this far past the stop on cartilage = a "cartilage hit"; giveMM = how far the probe may
       // press a meniscus in (dent / lift); buzz = resistance buzz while pushing; red = red picture edge on contact.
@@ -253,7 +255,7 @@ function fixOld() {
   if (!['true', 'man'].includes(settings.box.kneeSize)) settings.box.kneeSize = 'true';
   settings.box.side = 'right';                   // knee-tears: oks008 is a RIGHT knee, no mirroring (SPEC.md), even if Kn33-box said left
   const t = settings.tear;                       // knee-tears step 2A: an unknown tear choice -> no tear
-  if (!['none', 'radial', 'long', 'bucket', 'bucketD'].includes(t.type)) t.type = 'none';
+  if (!['none', 'radial', 'long', 'bucket', 'bucketD', 'flap', 'horiz', 'complex'].includes(t.type)) t.type = 'none';   // + step 2B types
   if (!['m', 'l'].includes(t.men)) t.men = 'm';
   if (!['ant', 'body', 'post'].includes(t.loc)) t.loc = 'post';
   const c = settings.box.cal;

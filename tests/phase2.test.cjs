@@ -181,7 +181,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(f4.site === 'low' && f4.ids.al === 'low' && f4.ok && /lateral side open ([2-5]\.\d)/.test(f4.text) && f4.med[1] > 0.95, `figure-of-4 on LOW + AL, lateral side down: "${f4.text}"`);
   await page.evaluate(() => __app.menu.setTab('pose'));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'mr-fig4.png') });
-  await press('thumbstick', 'left'); await sleep(1500);   // left stick press: next position (figure-of-4 -> 90°)
+  // left stick press: next position. knee-tears: figure-of-4 -> PM horn (valgus + tibia turned out, on TOP + TOP-AM here as valgus) -> 90°
+  await press('thumbstick', 'left'); await sleep(1500);
+  ok(await page.evaluate(() => __app.settings.box.pose.id === 'pmh' && __app.box.kneeT().site === 'top' && /tibia turned out/.test(__app.kneePose.text())),
+    'left stick press: next position (figure-of-4 -> PM horn, on TOP + TOP-AM like valgus)');
+  await press('thumbstick', 'left'); await sleep(1500);
   ok(await page.evaluate(() => __app.settings.box.pose.id === 'flex90' && __app.box.kneeT().site === 'front'), 'left stick press: next position (back to 90° on AL + AM)');
 
   // knee-tears: the app is locked to the right knee; left-knee checks test the copied placement code only.
