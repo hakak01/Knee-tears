@@ -99,11 +99,13 @@
   All 11 Node + 9 browser tests pass. Calibration, box holes of the other positions, tears, scope code untouched.
 
 ## Next
+- R1 (only after the owner says go): shared repair engine (SPEC "Repair module": needle passes, stitches,
+  tie; js/repairmath.js + js/repair.js). R1-R6 come before step 3, one step per session.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
 - Owner: test steps 2A + 2B on the Quest (see "How to test" in the session reply): each tear type, both menisci, FPS while
   probing (complex and horizontal tears move more vertices than a flap).
-- Step 3 (only after the owner says go): root anchors + root tears (SPEC section B, LaPrade types 1–5).
+- Step 3 (after R1-R6, only after the owner says go): root anchors + root tears (SPEC section B, LaPrade types 1–5).
 - Owner (from step 1): check FPS with the scope IN the joint. If < 72, ideas (ASK first): Knee look HIDDEN in MR, smaller
   scope picture, more lightening.
 
