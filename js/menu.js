@@ -1,4 +1,5 @@
 // Kn33-box headset panel: 8 pages (Rod, Box, Scope, Position, Knee, Probe, Drill, Tour) on one canvas panel (js/panel.js).
+// knee-tears step 2A: + a Tear page (js/tear.js): tear type, meniscus, location, No tear, Reset tear.
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -11,19 +12,21 @@ import { DRILL, REACH_STEPS } from './tri.js';
 import { STOPS } from './tour.js';
 import { handWords } from './hands.js';
 import { KS, SIZES, sizeWord } from './kneescale.js';
+import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
 const B = (x, y, w, h, label, onPress, o = {}) => ({ type: 'button', x, y, w, h, label, onPress, size: 22, ...o });
 
 /** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorHere(), monitorText(),
- *  applyScope(), probeCal, shaft, tri, tour, parts } */
+ *  applyScope(), probeCal, shaft, tri, tour, parts, tear } */
 const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];   // next value of a button's list
 export function createMenu(a) {
   const { S, calib, box } = a;
   let tab = 'box';
-  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['probe', 'Probe'], ['drill', 'Drill'],
-    ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 70, 16, 66, 52, name, () => setTab(id), { active: () => tab === id, size: 19 }));
+  // knee-tears step 2A: 9 tabs (+ Tear)
+  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['probe', 'Probe'], ['drill', 'Drill'],
+    ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 62, 16, 59, 52, name, () => setTab(id), { active: () => tab === id, size: 18 }));
   // v4.1 Exit MR on every page: press twice within 3 s (a stray press must not end the session)
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
@@ -182,6 +185,36 @@ export function createMenu(a) {
     T(20, 748, 560, 96, () => { const v = a.contact.view(); return [v.status, ...v.lines.slice(0, 2), v.scuffs].filter(Boolean).join('\n'); }, { size: 19, wrap: true, lineHeight: 24 }),
     T(20, 846, 560, 30, () => `${probeSummary()} · ${a.box.depthLine('probe')}`, { size: 18, color: COLORS.good }),
   ];
+  // ---- Tear (knee-tears step 2A): one meniscal tear at a time; the probe moves its torn part ----
+  const tc = () => S.settings.tear, tr0 = a.tear;
+  const pick = (k, v) => { tc()[k] = v; S.changed(); tr0.select(tc().type, tc().men, tc().loc); };
+  const HOW = {
+    none: 'Normal menisci. Choose a tear type above.',
+    radial: 'RADIAL: a split from the free edge out toward the rim. Put the probe tip on one lip next to the split and draw it away from the split: the gap opens. Lift off: it closes. Either lip works.',
+    long: 'LONGITUDINAL (vertical, peripheral): a split along the rim; it looks almost normal. Hook the inner part near the rim and pull it toward the notch: it lifts and slides in. Lift off: it goes back.',
+    bucket: 'BUCKET-HANDLE, in place: a long split along the rim. Hook the inner part (the handle) and pull it toward the notch. Past half way it falls into the notch and stays there.',
+    bucketD: 'BUCKET-HANDLE, displaced: the handle lies in the intercondylar notch. Put the probe on it and push it back toward the rim. Past half way it drops back into place and stays.',
+  };
+  const tearPage = [
+    T(20, 84, 560, 40, 'Meniscal tear', { size: 30, weight: 700, color: '#ffffff' }),
+    T(20, 124, 560, 56, 'One tear at a time. Touch a torn part with the probe tip: it follows the tip, and lets go when you move the tip away.',
+      { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
+    T(20, 184, 560, 28, 'Tear type', { size: 21, weight: 700, color: '#ffffff' }),
+    ...['none', 'radial', 'long'].map((id, i) => B(20 + i * 190, 214, 180, 54, TEAR_NAME[id], () => pick('type', id), { active: () => tc().type === id, size: 21 })),
+    ...['bucket', 'bucketD'].map((id, i) => B(20 + i * 285, 274, 275, 54, id === 'bucket' ? 'Bucket-handle (in place)' : 'Bucket-handle (displaced)', () => pick('type', id),
+      { active: () => tc().type === id, size: 20 })),
+    T(20, 338, 560, 28, 'Meniscus', { size: 21, weight: 700, color: '#ffffff' }),
+    ...['m', 'l'].map((id, i) => B(20 + i * 285, 368, 275, 54, id === 'm' ? 'Medial' : 'Lateral', () => pick('men', id), { active: () => tc().men === id, size: 22 })),
+    T(20, 432, 560, 28, 'Location', { size: 21, weight: 700, color: '#ffffff' }),
+    ...LOCS.map((id, i) => B(20 + i * 190, 462, 180, 54, { ant: 'Anterior horn', body: 'Body', post: 'Posterior horn' }[id], () => pick('loc', id), { active: () => tc().loc === id, size: 20 })),
+    B(20, 530, 275, 56, 'Reset tear', () => tr0.reset(), { disabled: () => !tr0.active, size: 22 }),
+    B(305, 530, 275, 56, 'No tear', () => pick('type', 'none'), { active: () => tc().type === 'none', size: 22 }),
+    T(20, 598, 560, 56, () => (tc().type === 'none' ? 'Normal menisci.' : `${TEAR_NAME[tc().type]} · ${MEN_NAME[tc().men]} · ${LOC_NAME[tc().loc]}\n${tr0.active ? tr0.stateText() : tr0.msg || 'Loading the tear…'}`),
+      { size: 20, wrap: true, color: COLORS.good, lineHeight: 26 }),
+    T(20, 660, 560, 140, () => HOW[tc().type] || '', { size: 19, wrap: true, lineHeight: 24 }),
+    T(20, 806, 560, 60, 'Buzz = probe on the meniscus or a torn part (stronger while a torn part moves; a short pulse when a bucket-handle passes half way).',
+      { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
+  ];
   // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----
   const tr = a.tri, ts = () => S.settings.tri, tl = () => tr.liveText();
   const drillPage = [
@@ -220,7 +253,7 @@ export function createMenu(a) {
     B(305, 792, 275, 52, () => `Hold ${to().holdS} s · centre ±${to().coneDeg}°`, () => { to().holdS = to().holdS === 1 ? 2 : 1; S.changed(); }, { size: 20 }),
   ];
   const pages = { rod: [...tabs(), ...rod, ...common()], box: [...tabs(), ...boxPage, ...common()], scope: [...tabs(), ...scopePage, ...common()],
-    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], probe: [...tabs(), ...probePage, ...common()],
+    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
     drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()] };
   // texts are written for the normal setup (scope RIGHT, probe LEFT); the panel swaps the words when the hands are swapped
   const panel = new Panel({ width: W / PX_PER_M, height: H / PX_PER_M, pxPerM: PX_PER_M, items: pages[tab], words: handWords(S.settings) });

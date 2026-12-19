@@ -54,6 +54,23 @@ export class Knee {
     this.menK = 0;                           // meniscus slide now (0 = MRI, 1 = 90°)
     this.motion = null;                      // models/knee/motion.json (robot motion table) or null
     this.bandInfo = {};                      // band key -> { L0MM, LMM, sagMM } (last pose, for the panel / tests)
+    // knee-tears step 2A (js/tear.js): a torn meniscus mesh may replace a meniscus. menRest = its positions as built (the slide
+    // starts from them); menHook(key, positions) = called after a meniscus slid, so the torn part's movement is added on top.
+    this.menRest = {};
+    this.menHook = null;
+  }
+
+  /** knee-tears step 2A: show another mesh for a meniscus (a torn one, or the normal one back). rest = its positions as built.
+   *  The slide of the pose now is redone for it (and it is pushed out of the femur). */
+  setMeniscus(key, geo, rest) {
+    const m = this.parts[key]; if (!m) return;
+    m.geometry = geo;
+    this.menRest[key] = rest;
+    delete this.men[key];
+    geo.attributes.position.array.set(rest);
+    geo.attributes.position.needsUpdate = true;
+    if (this.posed && this.sdf) { const k = this.menK; this.menK = -1; this.slideMenisci(k, this.sdf.fields, true); }
+    else { if (this.menHook) this.menHook(key, geo.attributes.position.array); geo.computeVertexNormals(); }
   }
 
   /** Load manifest + meshes (then the SDF in the background). Returns the manifest. opt = { size ('true' | 'man') }
@@ -212,7 +229,7 @@ export class Knee {
       const pos = m.geometry.attributes.position, arr = pos.array;
       let s = this.men[key];
       if (!s) {
-        const base = arr.slice(), n = base.length / 3, t = new Float32Array(n), d0 = new Float32Array(n);
+        const base = this.menRest[key] ? this.menRest[key].slice() : arr.slice(), n = base.length / 3, t = new Float32Array(n), d0 = new Float32Array(n);   // knee-tears: as built
         let lo = Infinity, hi = -Infinity;
         for (let i = 0; i < n; i++) { lo = Math.min(lo, base[3 * i + 2]); hi = Math.max(hi, base[3 * i + 2]); }
         for (let i = 0; i < n; i++) { t[i] = (base[3 * i + 2] - lo) / (hi - lo); d0[i] = B.tibia.dist(base[3 * i], base[3 * i + 1], base[3 * i + 2]); }
@@ -239,6 +256,7 @@ export class Knee {
         }
         arr[3 * i] = x; arr[3 * i + 1] = y; arr[3 * i + 2] = z;
       }
+      if (this.menHook) this.menHook(key, arr);   // knee-tears step 2A: the torn part moves on top of the slide (js/tear.js)
       pos.needsUpdate = true;
       m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
     }

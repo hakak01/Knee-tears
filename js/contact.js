@@ -42,11 +42,11 @@ export class Contact {
   }
 
   /** Signed distance (m) to anything hard: bone, cartilage, patella, menisci. Scan frame. */
-  dist = (x, y, z) => Math.min(this.hardDist(x, y, z), this.parts.menDist(x, y, z));
+  dist = (x, y, z) => Math.min(this.hardDist(x, y, z), this.parts.menTouch(x, y, z));   // knee-tears: with the tear (torn parts)
 
   /** Tissue nearest to scan point p: 'meniscus' | 'cartilage' | 'bone'. */
   tissue(p) {
-    const h = this.hardDist(p[0], p[1], p[2]), m = this.parts.menDist(p[0], p[1], p[2]);
+    const h = this.hardDist(p[0], p[1], p[2]), m = this.parts.menTouch(p[0], p[1], p[2]);   // a torn piece = meniscus
     if (m < h) return 'meniscus';
     return this.parts.cartilageDist(p) <= Math.abs(h) + 0.0005 ? 'cartilage' : 'bone';
   }
@@ -79,7 +79,8 @@ export class Contact {
       this.live = c;
       this.fire(this.probeT.update(c, dt, touch), 'left');
       // knee-tears: a light buzz while the probe stays on the meniscus and moves it (slides along it / presses it)
-      const mb = settings.contact.buzz ? meniscusBuzz(c, touch, this.menPressMM ? this.menPressMM() : 0) : null;
+      // knee-tears step 2A: ...and while it moves a torn part (js/tear.js speedMMs: the held tissue's speed)
+      const mb = settings.contact.buzz ? meniscusBuzz(c, touch, this.menPressMM ? this.menPressMM() : 0, this.tearMoveMMs ? this.tearMoveMMs() : 0) : null;
       this.menT = (this.menT || 0) + dt;
       if (mb && this.menT >= MEN_BUZZ.everyS) { this.menT = 0; this.haptic('left', ...mb); }
     } else { this.prevTip = null; this.probeT.update({}, dt, touch); }
