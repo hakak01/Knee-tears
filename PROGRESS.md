@@ -198,6 +198,7 @@
   warnings, spoon stops, knot) and browser `tests/vr3.test.cjs` (Repair page buttons, structures not in the scope, incision
   opens the skin, sliders, spoon in / out, knot warning, assistant board + picture, lateral, kept after reload).
   Calibration, holes, knee positions, scope code, tear meshes untouched. APP_VERSION 0.6.0.
+  All 14 Node tests and all 12 browser tests pass (19 Dec 2026).
 
 ## Next
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
