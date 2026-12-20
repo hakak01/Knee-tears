@@ -22,6 +22,7 @@ import { gradient } from './sdf.js';
 import { toKnee, lineWeights, blendLine, portalWeight, portalNow, shaftLean, portalDropMM, FLUID } from './kneemath.js';
 import { legFrame } from './boxmath.js';
 import { KS, setKneeSize, scaleSDF, scaleMotion } from './kneescale.js';
+import { FEMUR_SIDE } from './pullmath.js';
 
 const DIR = 'models/knee/';
 const DRACO = 'https://cdn.jsdelivr.net/npm/three@0.176.0/examples/jsm/libs/draco/gltf/';
@@ -58,6 +59,29 @@ export class Knee {
     // starts from them); menHook(key, positions) = called after a meniscus slid, so the torn part's movement is added on top.
     this.menRest = {};
     this.menHook = null;
+    // knee-tears pull-out (js/pull.js): the tibia part is out of the box, the femur side stays there. away = where the femur-side
+    // parts (js/pullmath.js FEMUR_SIDE) are drawn in the knee frame (= the pulled tibia part's frame), or null (together).
+    // Nothing else changes: poses, bands, menisci are worked out as if together; only their drawing and touch move.
+    this.away = null;
+    this._base = {};                          // as-built matrices of the tendons (their shape is posed in the geometry)
+  }
+
+  /** knee-tears pull-out: draw the femur side at D (Matrix4, knee frame), or together again (null). */
+  setAway(D) {
+    if (!D && !this.away) return;
+    this.away = D ? (this.away || new THREE.Matrix4()).copy(D) : null;
+    this._applyAway();
+  }
+  /** Femur-side part matrices: their pose (femMat / patMat / as built) and, while away, D before it. */
+  _applyAway() {
+    const D = this.away;
+    for (const k of FEMUR_SIDE) {
+      const m = this.parts[k]; if (!m) continue;
+      const own = k === 'femur' || k === 'femoral_cartilage' ? this.femMat : k === 'patella' || k === 'patellar_cartilage' ? this.patMat
+        : (this._base[k] || (this._base[k] = m.matrix.clone()));
+      if (D) m.matrix.multiplyMatrices(D, own); else m.matrix.copy(own);
+      m.matrixWorldNeedsUpdate = true;
+    }
   }
 
   /** knee-tears step 2A: show another mesh for a meniscus (a torn one, or the normal one back). rest = its positions as built.
@@ -166,6 +190,7 @@ export class Knee {
     for (const [k, M] of [['femur', this.femMat], ['femoral_cartilage', this.femMat], ['patella', this.patMat], ['patellar_cartilage', this.patMat]]) {
       const m = this.parts[k]; if (m) { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; }
     }
+    if (this.away) this._applyAway();          // knee-tears pull-out: the femur side stays in the box
     const B = this.sdf && this.sdf.fields;
     if (!B) return;
     for (const [k, other, hint] of BANDS) this.band(k, B, other === 'femur' ? F : P, hint);
@@ -285,6 +310,7 @@ export class Knee {
   hardDist(p) {
     if (!this.sdf || !this.place) return null;
     const q = toKnee(this.place, p), F = this.sdf.fields;
+    if (this.away) return F.tibia.dist(...q);   // knee-tears pull-out: only the tibia part is here
     return Math.min(F.femur.dist(...this.femPoint(q)), F.tibia.dist(...q), F.patella.dist(...this.patPoint(q)));
   }
   /** Signed distance (m) from a room point to the menisci, or null. */

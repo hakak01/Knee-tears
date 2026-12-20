@@ -4,7 +4,7 @@
 // knee-tears PM horn: Position page has 5 position buttons and a row for the PM horn position (flexion, turn-out, pie-crust).
 // knee-tears repair R1: + a Repair page after Tear (js/repair.js): stitches of the active tear, debug stitches, Tie, Remove
 // last stitch, warnings. 10 tabs now (narrower).
-// knee-tears repair R2: Knee page: Knee look / Skin (shown, see-through, hidden) / Prepped + draped buttons, skin tone, skin
+// knee-tears pull-out: Knee page "Pull out: knee / tibia" (js/pull.js). knee-tears repair R2: Knee page: Knee look / Skin (shown, see-through, hidden) / Prepped + draped buttons, skin tone, skin
 // note; the page's rows moved up to make room.
 // knee-tears repair R3: Repair page: posterior incision (Medial / Lateral, back / up), spoon in / out, danger structures shown,
 // assistant view; Knee page: the danger structures are approximate.
@@ -102,10 +102,13 @@ export function createMenu(a) {
     B(210, 196, 180, 56, () => `Skin ${SKIN_LOOK_NAME[S.settings.skin.look]}`, () => { const k = S.settings.skin; k.look = next(SKIN_LOOKS, k.look); S.changed(); }, { size: 20 }),
     B(400, 196, 180, 56, () => `Prep + drape ${S.settings.skin.prep ? 'ON' : 'off'}`, () => { S.settings.skin.prep = !S.settings.skin.prep; S.changed(); }, { size: 19 }),
     // v4.3 knee size (js/kneescale.js): knee-tears: true (oks008) <-> average man (×0.95); loaded at the next page load (Exit MR)
-    B(20, 260, 560, 50, () => {
+    B(20, 260, 370, 50, () => {
       const m = S.settings.box.kneeSize, w = sizeWord(m);
-      return m === KS.mode ? `Knee size: ${w} · AL–AM ${KS.alAmMM.toFixed(0)} mm (×${KS.s.toFixed(2)})` : `Knee size: ${w} (Exit MR to load it)`;
-    }, () => { const b = S.settings.box; b.kneeSize = SIZES[(SIZES.indexOf(b.kneeSize) + 1) % SIZES.length]; S.changed(); }, { size: 22 }),
+      return m === KS.mode ? `Knee size: ${w} (×${KS.s.toFixed(2)})` : `Size: ${w} (Exit MR to load)`;   // pull-out: AL–AM is in the text below
+    }, () => { const b = S.settings.box; b.kneeSize = SIZES[(SIZES.indexOf(b.kneeSize) + 1) % SIZES.length]; S.changed(); }, { size: 18 }),
+    // knee-tears pull-out: what the handle over the knee pulls out (js/pull.js)
+    B(400, 260, 180, 50, () => `Pull out: ${S.settings.pull.part === 'tibia' ? 'tibia' : 'knee'}`, () => {
+      S.settings.pull.part = S.settings.pull.part === 'tibia' ? 'knee' : 'tibia'; S.changed(); }, { size: 19 }),
     T(20, 318, 560, 150, () => {
       const m = n(), p = a.knee.portalsNow() || a.knee.portalsMM(), k = KS.s, r = x => (x * k).toFixed(0), j = v => v.map(x => x.toFixed(0)).join(' / ');
       if (!m) return 'Loading the knee…';

@@ -265,7 +265,29 @@
   vr3 now expects 17 structures; vr4 waits up to 3 s for the assistant (slow emulator frames).
   All 16 Node tests and all 14 browser tests pass (20 Dec 2026).
 
+### Extra (20 Dec 2026, owner request): pull the knee out of the box (handle, zoom, tibia part)
+- A handle (amber ball + ring + label) floats over the knee, 7 cm above the top of the box. Laser on it + grip (EITHER hand;
+  the laser and a dot show on it; it wins over the menu panel when it is nearer): the knee comes out as it is (position,
+  Knee look, skin solid / see-through / hidden, tear, stitches, nerves / vessels) and moves + turns with the hand. Let go: it
+  floats there. Grab the handle again to move it. While one hand holds it, the other hand's grip with its laser on the knee
+  (or the handle, or the controller near the knee) = both hands: apart = bigger, together = smaller (×0.5 .. ×5); the label
+  shows the zoom. Let go with the knee centre within 10 cm of its place in the box: it glides home (0.4 s), true size.
+  Every MR session starts with the knee in the box.
+- Knee page "Pull out: knee / tibia" (`settings.pull.part`). Tibia: only the tibia part comes out (tibia, fibula, both menisci
+  with the tear, both tibial cartilages, ACL, PCL, MCL, LCL, the danger nerves / vessels); the femur, patella, their
+  cartilages, patellar tendon and quadriceps tendon stay in the box exactly where they were. Skin and the scope's joint
+  lining (soft tissue) hide while the tibia part is out.
+- Scope and probe work on the knee in the air: an instrument in no hole stops on it from its own handle (js/boxmode.js free
+  stop), the scope picture works, the probe takes torn parts. Zoomed: the stop works in room size (distances × zoom).
+- Code: `js/pullmath.js` (maths, Node-tested), `js/pull.js` (handle, holding, zoom, glide home), `js/xr.js` (both grips:
+  `onSqueeze`; laser targets: `getTargets`, `s.aim`), `js/knee.js` / `js/kneeparts.js` `setAway(D)` (femur side drawn in the
+  box; femur + patella left out of the stop / touch while away), `js/kneemath.js` toKnee (zoomed placement), main.js wiring.
+- Tests: new `tests/pull.test.mjs` (28 checks) and `tests/vpull.test.cjs` (browser: handle, one hand, both hands ×2, scope +
+  probe stop in the air, glide home, tibia part, whole knee with solid skin). All Node + browser tests pass.
+
 ## Next
+- Owner: test the pull-out on the Quest: grab the handle with each hand, zoom with both, scope + probe on the knee in the
+  air, tibia part. Tell me: handle place / size OK? 10 cm "goes home" distance OK? FPS while it is out (zoomed).
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
   incisions on the holes, FPS with the skin shown. Judge the skin's length (cut ends) and the look at 90° (crease behind).
 - Owner: print docs/box_template.pdf (100 %), build the smaller box, recalibrate (Box page). Tell me the hole size you cut.
@@ -342,3 +364,8 @@
   that it is reachable through AL / AM). The OI suture, loop and grasper do not push torn parts. IPBSN course APPROXIMATE.
 - Repair R3: the assistant view renders every 2nd frame (320 px, extra draw calls): check FPS on the Quest with an incision
   open; turn it off on the Repair page if FPS drops.
+- Pull-out: while the TIBIA part is out, the femur in the box does not stop instruments (only the tibia part does), and the
+  bucket-handle / menisci keep the shape the femur gave them. "Probe to joint" (Box contact page) also lets the probe pass
+  the front of the knee in the air. Zoomed, the soft-tissue push and the torn-part drag distances are knee mm (× zoom in
+  the room). The handle is not in the scope picture. The femur side's touch in the box comes back when the part is home.
+

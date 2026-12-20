@@ -167,6 +167,10 @@ export function defaults() {
     // look 'shown' (the knee inside is not drawn) | 'see' (see-through) | 'hidden'; prep = prepped (iodine) and draped;
     // tone = skin colour 0 light, 1 medium, 2 dark
     skin: { look: 'shown', prep: false, tone: 1 },
+    // knee-tears pull-out (js/pull.js, Knee page): what the handle over the knee pulls out of the box: 'knee' (the whole knee,
+    // as it is drawn) | 'tibia' (tibia part: tibia, fibula, menisci, tibial cartilages, ACL, PCL, MCL, LCL, nerves / vessels;
+    // the femur side stays in the box)
+    pull: { part: 'knee' },
     // knee-tears repair R3 (js/danger.js, Repair page): posterior incision side 'off' | 'medial' | 'lateral'; per side its
     // centre backMM behind the MCL / LCL back edge and upMM above the joint line (Chahla 2016 defaults); spoon retractor in;
     // danger structures shown in the room view; the assistant view beside the scope picture
@@ -286,6 +290,7 @@ function fixOld() {
   const sk = settings.skin;                       // knee-tears repair R2
   if (!['shown', 'see', 'hidden'].includes(sk.look)) sk.look = 'shown';
   if (![0, 1, 2].includes(sk.tone)) sk.tone = 1;
+  if (!settings.pull || !['knee', 'tibia'].includes(settings.pull.part)) settings.pull = { part: 'knee' };   // knee-tears pull-out
   const rp = settings.repair;                     // knee-tears repair R3
   if (!['off', 'medial', 'lateral'].includes(rp.side)) rp.side = 'off';
   if (!['probe', 'io', 'oi', 'grasp'].includes(rp.rod)) rp.rod = 'probe';   // repair R4 + R5 (OI needle / grasper)

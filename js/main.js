@@ -46,10 +46,11 @@ import { InsideOut } from './inside.js';
 import { OutsideIn } from './outside.js';      // knee-tears repair R5
 import { OIWindows } from './oiwindow.js';     // knee-tears repair R5
 import { WIN_NAME } from './outsidemath.js';
+import { PullOut } from './pull.js';           // knee-tears pull-out: take the knee (or its tibia part) out of the box
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.8.0';   // knee-tears repair R5 (outside-in: foam windows, OI needle, grasper) after R4
+export const APP_VERSION = '0.9.0';   // knee-tears pull-out (knee / tibia part out of the box, zoom) after repair R5
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -125,8 +126,9 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
   portalsNow: () => knee.portalsNow(),          // v4.2: portal points in the pose now (they follow the patellar tendon)
   // contact stop: the knee's surfaces in its own frame (bone + cartilage + patella; menisci; which tissue), or null
   // knee-tears step 2A: men = the menisci WITH the tear (a torn part stops the probe where it is now, not where it was)
-  kneeSDF: () => (contact.notReady() ? null : { toScan: kneeToScan, hard: contact.hardDist, men: (x, y, z) => parts.menTouch(x, y, z), tissue: p => contact.tissue(p),
-    inJoint: p => parts.inCavity(p), outside: p => parts.outsideJoint(p) }),   // v4.2 "Probe to joint" (js/boxmode.js _passFront)
+  kneeSDF: () => (contact.notReady() ? null : zoomSDF({ toScan: kneeToScan, hard: contact.hardDist, men: (x, y, z) => parts.menTouch(x, y, z), tissue: p => contact.tissue(p),
+    inJoint: p => parts.inCavity(p), outside: p => parts.outsideJoint(p) })),   // v4.2 "Probe to joint" (js/boxmode.js _passFront)
+  freeStop: () => pull.out,                      // knee-tears pull-out: out of the box an instrument in no hole stops on the knee too
   frozen: role => (role === 'left' ? probeTrack : rodTrack).frozen,
   probeBuzz: () => leftRod() === 'probe',        // knee-tears repair R4 / R5: only the probe buzzes on the meniscus (needles: their own buzz)
   oiWindows: () => oiwin.room(),                 // knee-tears repair R5: the foam windows (room) for the OI needle
@@ -179,6 +181,19 @@ danger.attachTo(scope.monitor);                  // repair R3: the assistant vie
 scope.onTouch = () => {};                       // knee-tears: no buzz when the lens is held off bone (meniscus only)
 const noBuzz = () => {};                        // knee-tears: haptics only for probe-on-meniscus (js/contact.js, js/boxmode.js)
 const kneeToScan = new THREE.Matrix4();         // room -> knee frame (inverse of the placement), set every frame
+// knee-tears pull-out: the knee out of the box may be zoomed (×z). The box stop (js/boxmode.js) works in room metres (rod
+// depths, probe radius), so it gets the knee frame × z and distances × z (as if the knee were built z times bigger).
+const pull = new PullOut({ camera });
+scene.add(pull.group);
+const kneeToZoom = new THREE.Matrix4();
+function zoomSDF(k) {
+  const z = pull.zoom();
+  if (Math.abs(z - 1) < 1e-6) return k;
+  const iz = 1 / z, sc = p => [p[0] * iz, p[1] * iz, p[2] * iz];
+  kneeToZoom.makeScale(z, z, z).multiply(kneeToScan);
+  return { toScan: kneeToZoom, hard: (x, y, w) => z * k.hard(x * iz, y * iz, w * iz), men: (x, y, w) => z * k.men(x * iz, y * iz, w * iz),
+    tissue: p => k.tissue(sc(p)), inJoint: p => k.inJoint(sc(p)), outside: p => k.outside(sc(p)) };
+}
 const contact = new Contact({ parts, hardDist: (x, y, z) => scope.hardDist(x, y, z), toScan: () => (knee.place ? kneeToScan : null),
   probe, probeOK: () => probeLive() && !box.probeFront, rod, scopeOK: () => rodMount.visible && !rodTrack.frozen,
   haptic: (role, k, ms) => { if (role === 'left' && leftRod() !== 'probe') return; xr.pulse(role, k, ms); } });   // repair R5: OI needle / grasper too   // repair R4: cannula: no buzz   // v4.2: no scuffs on the way in
@@ -261,6 +276,14 @@ xr.onAButton = () => {
 xr.onLeftTrigger = () => { if (menu.tab() === 'probe' && !shaft.active()) probeCal.trigger(); };   // probe calibration steps
 xr.onLeftStick = () => { kneePose.next(); };   // next knee position (knee-tears: no buzz)
 xr.onYButton = () => io.cycleRod();             // knee-tears repair R4 / R5: short Y press = next left rod (probe, IO cannula, OI needle, grasper)
+// knee-tears pull-out: either grip with its laser on the knee handle takes the knee (left: not while the probe is in a hole or
+// an inside-out needle is out: there the grip is the probe grip / the needle pull-back)
+xr.getTargets = () => pull.targets();
+xr.onSqueeze = (hand, down, s) => {
+  if (down && hand === 'left' && (box.cur.probe.id || io.n.locked)) return false;
+  if (down && grab && grab.s === s) return false;
+  return pull.squeeze(hand, down, s);
+};
 
 // ---------- the OR monitor: saved in the box frame (comes back with the box), else in the room ----------
 const monitor = scope.monitor;
@@ -427,6 +450,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   knee.apply(null);
   menu.panel.mesh.visible = true;
   monitor.visible = true; grab = null;
+  pull.reset();                                  // knee-tears pull-out: every MR session starts with the knee in the box
   menu.setTab(calib.store().hasTip && calib.store().hasAxis ? 'box' : 'rod');
   placeFrames = 10;                              // wait until the headset pose is known, then place the panel
   xr.showModels(S.settings.showControllers);
@@ -436,6 +460,7 @@ renderer.xr.addEventListener('sessionend', () => {
   scene.background = BG;
   menu.panel.mesh.visible = false;
   monitor.visible = false; grab = null;
+  pull.reset(); pull.group.visible = false; parts.setAway(null);   // knee-tears pull-out
   rodMount.visible = false; probeMount.visible = false;
   if (calib.isRecording()) calib.stop();
   if (probeCal.isRecording()) probeCal.stop();
@@ -468,7 +493,9 @@ renderer.setAnimationLoop(time => {
     poseModel();
     probeStick(dt);                              // probe-hand stick: up / down = flexion, left / right = turn the hook
     kneePose.update(t);                          // knee position (femur + patella), animated ~1 s
-    knee.apply(box.kneeT(), S.settings.kneeLook); // knee in the box (null until the box is calibrated)
+    // knee in the box (null until the box is calibrated); knee-tears pull-out: or out of it, held / floating / zoomed
+    knee.apply(pull.update(dt, box.kneeT(), box.frame ? box.frame.holes.al.p : null, xr.controllers), S.settings.kneeLook);
+    parts.setAway(pull.away());                   // tibia part out: the femur side stays in the box (room + scope copy)
     knee.hideInside(skin.apply(knee));            // knee-tears repair R2: skin over the knee (shown: the inside is not drawn)
     danger.apply(knee); danger.update(skin, repair);   // repair R3: incision, spoon, structures
     if (knee.place) kneeToScan.copy(knee.group.matrix).invert();
@@ -477,7 +504,7 @@ renderer.setAnimationLoop(time => {
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     // knee-tears repair R4: the IO needle (left trigger = advance, grip = pull back; not on the Probe page: calibration)
-    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && menu.tab() !== 'probe', grip: xr.leftGripHeld, place: knee.place ? knee.group.matrix : null });
+    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && menu.tab() !== 'probe', grip: xr.leftGripHeld && !pull.heldBy('left'), place: knee.place ? knee.group.matrix : null });
     if (io.buzz && S.settings.contact.buzz) xr.pulse('left', io.buzz[0], io.buzz[1]);   // needle tip in the meniscus, moving
     // knee-tears repair R5: outside-in (OI needle in a window / grasper in a portal; left trigger = grasper jaws)
     oiwin.update(t); oiwin.draw(menu.tab() === 'oi' || leftRod() === 'oi');
@@ -515,4 +542,4 @@ renderer.setAnimationLoop(time => {
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow, tear, repair, skin, danger, io, oi, oiwin };
+  swapHandsNow, tear, repair, skin, danger, io, oi, oiwin, pull };
