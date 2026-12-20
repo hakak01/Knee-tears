@@ -197,7 +197,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
       await press('trigger', 'left'); await sleep(250);
       const s = await page.evaluate(() => __io()); seen.push(s);
       if (!s.locked) break;
-      if (s.stop) { await sleep(1200); seen.push(await page.evaluate(() => __io())); break; }   // the assistant takes it after 0.8 s
+      if (s.stop) {   // the assistant takes it after 0.8 s (emulator frames are slow and dt is capped: wait up to 3 s)
+        for (let w = 0; w < 12; w++) { await sleep(250); const q = await page.evaluate(() => __io()); if (!q.locked || w === 11) { seen.push(q); break; } }
+        break;
+      }
     }
     return seen;
   };

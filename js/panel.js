@@ -148,7 +148,7 @@ export class Panel {
       const off = it.disabled ? it.disabled() : false;
       c.globalAlpha = off ? 0.35 : 1;
       roundRect(c, it.x, it.y, it.w, it.h, 16);
-      c.fillStyle = this.pressedFlash === it ? '#2fa4c8' : active ? '#0a6f8f' : (it.color || '#24343c');
+      c.fillStyle = this.pressedFlash === it ? '#2fa4c8' : active ? '#0a6f8f' : (val(it.color) || '#24343c');   // knee-tears repair R5: may be a function
       c.fill();
       c.lineWidth = isHover ? 6 : 3;
       c.strokeStyle = isHover ? '#ffe08a' : active ? '#2fa4c8' : '#3a525c';

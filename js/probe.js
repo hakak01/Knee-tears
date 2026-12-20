@@ -5,6 +5,8 @@
 // knee-tears repair R4: the same rod can be the inside-out (IO) cannula (settings.repair.rod 'io'): the hook is replaced by a
 // curved end (js/insidemath.js cannulaFrame: zone = how much it bends, curve left / right) that ends at the calibrated tip.
 // cornerL = where the bend starts, so the hole lock and the bone stop (js/boxmode.js) treat it as they treat the hook.
+// knee-tears repair R5: 'oi' = a straight spinal needle (thin; the whole rod is the needle: cornerL = the tip) and 'grasp' = a
+// straight grasper (3 mm shaft, small jaws at the tip; cornerL = the tip; jaws close while the left trigger is held).
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { hookFrame, effective, SHAFT_D_M, TIP_R_M } from './probemath.js';
@@ -12,6 +14,7 @@ import { SCOPE_LAYER } from './scope.js';
 import { scopeLook } from './optics.js';
 import { xray } from './rod.js';
 import { cannulaFrame, CURVES, IO } from './insidemath.js';   // repair R4
+import { OI } from './outsidemath.js';   // repair R5
 
 // Probe phase 5: the copy the SCOPE camera sees (layer SCOPE_LAYER only), true scale, satin steel: shaft 3 mm, tapering
 // over the last 2 mm to the bend (1.8 mm), hook leg 1.8 -> 1.4 mm, round tip 1.6 mm. Same tip / bend / shaft line as the
@@ -51,6 +54,15 @@ export class Probe {
     this.scopeGroup.add(this.scope.cannula);
     this.mode = 'probe';
     this.exitL = new THREE.Vector3(0, 0, -1);
+    // repair R5: grasper jaws (room + scope copies): two thin blades at the tip, open unless closed (setJaws)
+    this.jaws = []; this.jawsS = [];
+    for (let i = 0; i < 2; i++) {
+      const g = new THREE.BoxGeometry(0.0009, 1, 0.0005); g.translate(0, 0.5, 0);
+      const r = new THREE.Mesh(g, grey), sc = new THREE.Mesh(g, steel);
+      sc.layers.set(SCOPE_LAYER); r.visible = sc.visible = false;
+      this.group.add(r); this.scopeGroup.add(sc); this.jaws.push(r); this.jawsS.push(sc);
+    }
+    this.jawClosed = false;
   }
 
   /** Put cylinder m between points a and b (grip frame). */
@@ -64,13 +76,19 @@ export class Probe {
   /** Read settings.probe (calibration + fine adjust) and move the meshes. Cheap: nothing to do when nothing changed. */
   apply() {
     const p = settings.probe, rp = settings.repair || {}, io = rp.rod === 'io', z = (io && rp.io) || {};   // repair R4
-    const key = JSON.stringify([p.hasTip, p.tipM, p.hookDeg, p.hasAxis, p.axis, p.lenM, p.adjDeg, p.adjMM, io, z.zone, z.curve]);
+    const straight = rp.rod === 'oi' || rp.rod === 'grasp';   // repair R5
+    const key = JSON.stringify([p.hasTip, p.tipM, p.hookDeg, p.hasAxis, p.axis, p.lenM, p.adjDeg, p.adjMM, io, z.zone, z.curve, rp.rod, this.jawClosed]);
     this.showInScope();
     if (key === this.key) return;
     this.key = key;
     const e = effective(p);
     let f = hookFrame(e.tip, p.hookDeg, undefined, e.axis);
-    this.mode = io ? 'io' : 'probe';
+    this.mode = io ? 'io' : straight ? rp.rod : 'probe';
+    if (straight) {   // repair R5: straight to the calibrated tip (no hook): the bend IS the tip
+      const hf = hookFrame(e.tip, p.hookDeg, undefined, e.axis);
+      f = { d: hf.d, h: hf.h, corner: [...e.tip], tip: [...e.tip] };
+      this.exitL = new THREE.Vector3(...hf.d);
+    }
     if (io) {   // repair R4: the cannula: straight shaft to the bend, curved end to the tip; the needle leaves along exitL
       const hf = hookFrame(e.tip, CURVES[z.curve] ?? CURVES.left, undefined, e.axis), c = cannulaFrame(e.tip, hf.d, hf.h, z.zone);
       f = { d: hf.d, h: hf.h, corner: c.corner, tip: [...e.tip] };
@@ -80,8 +98,20 @@ export class Probe {
       this.cannula.geometry = this.cannulaX.geometry = this.scope.cannula.geometry = g;
       old.dispose();
     }
-    for (const m of [this.hook, this.tip, this.scope.taper, this.scope.elbow, this.scope.hook, this.scope.tip]) m.visible = !io;
+    for (const m of [this.hook, this.tip, this.scope.taper, this.scope.elbow, this.scope.hook, this.scope.tip]) m.visible = !io && !straight;
     this.cannula.visible = this.scope.cannula.visible = io;
+    // repair R5: the needle is thin (18 G); the grasper keeps the 3 mm shaft and gets jaws
+    const k = this.mode === 'oi' ? OI.needleR / (SHAFT_D_M / 2) : 1;
+    for (const m of [this.shaft, this.scope.shaft]) { m.scale.x = k; m.scale.z = k; }
+    const gr = this.mode === 'grasp';
+    for (const m of [...this.jaws, ...this.jawsS]) m.visible = gr;
+    if (gr) {
+      const open = this.jawClosed ? 0.03 : 0.35, jl = 0.004;   // jaw opening (rad), length 4 mm
+      this.jaws.forEach((m, i) => {
+        const dir = new THREE.Vector3(...f.d).applyAxisAngle(new THREE.Vector3(...f.h).cross(new THREE.Vector3(...f.d)).normalize(), (i ? 1 : -1) * open);
+        for (const q of [m, this.jawsS[i]]) { q.position.fromArray(f.tip).addScaledVector(new THREE.Vector3(...f.d), -jl * 0.6); q.quaternion.setFromUnitVectors(UP, dir); q.scale.y = jl; }
+      });
+    }
     this.dir = new THREE.Vector3(...f.d);
     const base = f.corner.map((x, i) => x - e.lenM * f.d[i]);   // shaft runs from the clamp end to the hook corner
     this.baseL = new THREE.Vector3(...base);         // clamp end of the shaft (grip frame): the TRUE one (the mesh may move)
@@ -91,7 +121,7 @@ export class Probe {
     this.seg(this.hook, f.corner, f.tip);
     this.tip.position.fromArray(f.tip);
     const S = this.scope, taper = f.corner.map((x, i) => x - SC.taperM * f.d[i]);   // scope copy
-    this.seg(S.shaft, base, io ? f.corner : taper);
+    this.seg(S.shaft, base, io || straight ? f.corner : taper);   // repair R4 / R5
     this.seg(S.taper, taper, f.corner);
     this.seg(S.hook, f.corner, f.tip);
     S.elbow.position.fromArray(f.corner);
@@ -108,6 +138,9 @@ export class Probe {
     this.base.position.copy(b);
     this.seg(this.shaft, b.toArray(), this.cornerL.toArray());
   }
+
+  /** repair R5: grasper jaws closed (left trigger held) or open. */
+  setJaws(closed) { if (closed !== this.jawClosed) { this.jawClosed = closed; this.apply(); } }
 
   /** Tracking lost (js/track.js): the frozen probe is drawn red. */
   setLost(on) { this.grey.color.setHex(on ? 0xff4040 : 0xc9d1d6); this.lost = on; this.showInScope(); }

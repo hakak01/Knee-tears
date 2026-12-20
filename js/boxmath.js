@@ -9,7 +9,7 @@ import { eigSym3 } from './calibmath.js';
 // Extension / valgus lie on their back on TOP + TOP-AM when both are cut.
 export const HOLE_IDS = ['al', 'am', 'low', 'lam', 'top', 'tam'];
 export const EXTRA_IDS = ['lam', 'top', 'tam'];
-export const HOLE_NAMES = { al: 'AL', am: 'AM', low: 'LOW', lam: 'LOW-AM', top: 'TOP', tam: 'TOP-AM' };
+export const HOLE_NAMES = { al: 'AL', am: 'AM', low: 'LOW', lam: 'LOW-AM', top: 'TOP', tam: 'TOP-AM', oi: 'OI window' };   // knee-tears repair R5: oi = a foam window
 export const IN_RADIUS_M = 0.01;    // rod must pass this close to the hole point
 export const PAST_WALL_M = 0.008;   // ... and its tip must be this far past the wall (enter at 8 mm)
 export const LEAVE_DEPTH_M = 0.003; // instrument leaves the hole when depth < 3 mm (gap 3-8 mm: no on/off buzzing from hand tremor)
@@ -144,16 +144,17 @@ export function inHole(H, tip, hole, n) {
 export class HoleLock {
   constructor() { this.id = null; }
   reset() { this.id = null; }
-  step(H, dir, L, frame, taken) {
+  step(H, dir, L, frame, taken, only = null) {   // knee-tears repair R5: only = { id: { p, n } } = look at these holes alone
     let changed = false;
     if (!frame) { changed = this.id !== null; this.id = null; return { id: null, f: null, changed }; }
+    const holes = only || frame.holes;
     if (this.id) {                                   // inside: stay until the depth is below 0.5 cm
-      const h = frame.holes[this.id], f = h && fulcrum(H, L, h.p);
+      const h = holes[this.id], f = h && fulcrum(H, L, h.p);
       if (!h || f.depth < LEAVE_DEPTH_M) { this.id = null; changed = true; } else return { id: this.id, f, changed };   // !h: hole forgotten
     }
     const tip = add(H, mul(dir, L));                 // free rod: is it going into a hole?
-    for (const id of HOLE_IDS) {
-      const h = frame.holes[id];
+    for (const id of only ? Object.keys(only) : HOLE_IDS) {
+      const h = holes[id];
       if (!h || taken(id)) continue;                 // optional holes (LOW, TOP-AM) may not be cut
       if (inHole(H, tip, h.p, h.n)) { this.id = id; changed = true; return { id, f: fulcrum(H, L, h.p), changed }; }
     }

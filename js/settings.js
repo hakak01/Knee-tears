@@ -172,8 +172,10 @@ export function defaults() {
     // danger structures shown in the room view; the assistant view beside the scope picture
     // knee-tears repair R4: rod = what the LEFT rod is: 'probe' | 'io' (inside-out cannula; 'oi' needle / 'grasp' come in R5);
     // io = the cannula's zone ('ant' | 'mid' | 'post': how much its end bends) and curve ('left' | 'right')
+    // knee-tears repair R5: rod also 'oi' (outside-in spinal needle) | 'grasp' (grasper); oiwin = calibrated OI windows
+    // { fal | fam | med | lat: { has, corners: 4 box-frame points (m), date } } (js/oiwindow.js; else the template places)
     repair: { side: 'off', medial: { backMM: 10, upMM: 5 }, lateral: { backMM: 5, upMM: 0 }, spoon: true, danger: true, assist: true,
-      rod: 'probe', io: { zone: 'post', curve: 'left' } },
+      rod: 'probe', io: { zone: 'post', curve: 'left' }, oiwin: {} },
     // BOX MODE (js/boxmode.js, SPEC "Box mode"): on = portal box trainer instead of the Sawbones knee (default off).
     // cal = touched hole centres in the room (m) + front inward direction; results = re-touch checks, last 20.
     // method: 'swing' (v21.0, rod through the hole + swing the handle) or 'touch' (tip on the hole centre)
@@ -235,11 +237,24 @@ function merge(dst, src) {
     if (!(k in src)) continue;
     const d = dst[k], s = src[k];
     // fixed-size arrays must keep their size; an EMPTY default array is a list of any length (e.g. trace points)
-    if (k === 'results') { if (Array.isArray(s)) dst[k] = s.filter(x => x && typeof x === 'object').slice(-50).map(x => JSON.parse(JSON.stringify(x))); }
+    if (k === 'oiwin') { if (s && typeof s === 'object' && !Array.isArray(s)) dst[k] = oiwinOf(s); }   // knee-tears repair R5: keys = window ids
+    else if (k === 'results') { if (Array.isArray(s)) dst[k] = s.filter(x => x && typeof x === 'object').slice(-50).map(x => JSON.parse(JSON.stringify(x))); }
     else if (Array.isArray(d)) { if (Array.isArray(s) && (s.length === d.length || (d.length === 0 && s.length <= 30000)) && s.every(Number.isFinite)) dst[k] = [...s]; }
     else if (d && typeof d === 'object') merge(d, s);
     else if (typeof s === typeof d && (typeof s !== 'number' || Number.isFinite(s))) dst[k] = s;
   }
+}
+
+/** knee-tears repair R5: only well-formed window calibrations (4 finite box-frame corners). */
+function oiwinOf(s) {
+  const o = {};
+  for (const id of ['fal', 'fam', 'med', 'lat']) {
+    const w = s[id];
+    if (w && w.has === true && Array.isArray(w.corners) && w.corners.length === 4 &&
+        w.corners.every(c => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite)))
+      o[id] = { has: true, corners: w.corners.map(c => [...c]), date: typeof w.date === 'string' ? w.date : '' };
+  }
+  return o;
 }
 
 export function load() {
@@ -273,7 +288,8 @@ function fixOld() {
   if (![0, 1, 2].includes(sk.tone)) sk.tone = 1;
   const rp = settings.repair;                     // knee-tears repair R3
   if (!['off', 'medial', 'lateral'].includes(rp.side)) rp.side = 'off';
-  if (!['probe', 'io'].includes(rp.rod)) rp.rod = 'probe';            // repair R4 (OI needle / grasper: R5)
+  if (!['probe', 'io', 'oi', 'grasp'].includes(rp.rod)) rp.rod = 'probe';   // repair R4 + R5 (OI needle / grasper)
+  if (!rp.oiwin || typeof rp.oiwin !== 'object' || Array.isArray(rp.oiwin)) rp.oiwin = {};   // repair R5
   rp.io = rp.io || {};
   if (!['ant', 'mid', 'post'].includes(rp.io.zone)) rp.io.zone = 'post';
   if (!['left', 'right'].includes(rp.io.curve)) rp.io.curve = 'left';

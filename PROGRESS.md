@@ -231,6 +231,40 @@
   Calibration, holes, knee positions, scope code, tear meshes untouched.
   All 15 Node tests and all 13 browser tests pass (19 Dec 2026).
 
+### Repair R5 (20 Dec 2026): outside-in in MR (SPEC "R5")
+- 4 foam windows in the small box (template `docs/oiwindow_template.pdf`, 1:1, page 1 = how to make them; made by
+  `tools/template/oiwindow.mjs` from the knee placement): Front-AL 30 × 30 mm (left of AL, anterior horn of the lateral
+  meniscus), Front-AM 30 × 30 mm (right of and below AM, anterior horn of the medial meniscus), Medial 55 × 60 mm on the
+  RIGHT wall and Lateral 50 × 60 mm on the LEFT wall (bodies). Cut-out + foam block inside + thin rubber outside.
+- Where they fit: front windows at 90°; side windows at 90° (and the medial one at Valgus). In extension the joint line lies
+  at / in front of the front wall, and in figure-of-4 the knee turns: there the side windows do NOT match the virtual skin
+  (the app says so on the Outside-in page). Window calibration (Outside-in page): touch the 4 corners with the scope tip +
+  right trigger (A = cancel); saved with the box; without it the template places are used.
+- Left rod modes: Probe / IO cannula / OI needle (thin straight spinal needle) / Grasper (jaws; left trigger = close).
+  Short Y cycles all 4. Outside-in page: from the Repair page "Outside-in ▸".
+- OI needle: pushed through a window it turns about the window crossing (like a box hole), never a box hole; the virtual
+  needle goes on inside the knee; bone (and cartilage) stops it. Buzz only while its tip moves in the meniscus. Skin
+  puncture mark where it enters the skin. Live text (page + scope monitor): window, surface, crosses the tear, bites,
+  nearest danger structure.
+- Sequence (Menge 2016): needle 1 -> Feed suture -> Grasper through AL / AM, trigger at the end (within 5 mm) = grab ->
+  pull out of the portal (needle 1 removed) -> needle 2, 3-5 mm away -> Feed loop -> grasper puts the end through the loop
+  -> Pull loop = mattress stitch -> Tie over capsule (Menge ties at 90°). Hints (Rodeo 2000): lateral meniscus in flexion,
+  medial posterior / body nearer extension: shown, never blocks.
+- New danger structure: infrapatellar branch of the saphenous nerve (APPROXIMATE, anteromedial, below the joint line in
+  front). It is now the nearest nerve for medial passes: OI medial window ~1-7 mm (by the line), IO medial posterior horn 6.8 mm at 90°
+  (was the saphenous branch 14.7 mm). Atbasi trunk numbers unchanged.
+- Node examples (tests/outside.test.mjs, longitudinal tears): Medial window at 90° -> medial body: bites 5.7 / 1.1 mm,
+  90° to the tear, skin puncture 8.5 mm from the window; Lateral window -> lateral body: 5.4 / 1.6 mm, puncture 56.8 mm
+  from the window (air gap: the made-up lateral skin lies far inside the wall); Front-AM -> medial anterior: 5.1 / 1.5 mm;
+  Front-AL -> lateral anterior: 4.3 / 1.5 mm; Medial at Valgus: 4.9 / 1.5 mm. Two needles 5 mm apart = horizontal
+  mattress stitch that holds. Lateral window at Valgus: no clear line (valgus closes the lateral side).
+- Tests: new `tests/outside.test.mjs` and browser `tests/vr5.test.cjs` (page fit, short Y, outlines, OI needle held at the
+  window, buzz in / out, live text, Feed suture, grasper in AL + jaws, grab / pull out (grasper tip simulated at the end),
+  needle 2, Feed loop, Pull loop -> holding stitch -> Tie, bone stop, window calibration, kept after reload).
+  APP_VERSION 0.8.0. Calibration method, holes, knee positions, scope code, tear meshes untouched.
+  vr3 now expects 17 structures; vr4 waits up to 3 s for the assistant (slow emulator frames).
+  All 16 Node tests and all 14 browser tests pass (20 Dec 2026).
+
 ## Next
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,
   incisions on the holes, FPS with the skin shown. Judge the skin's length (cut ends) and the look at 90° (crease behind).
@@ -241,7 +275,9 @@
   view, debug stitches on a posterior horn tear with the spoon in / out, FPS with the structures shown.
 - Owner: test R4 on the Quest (see "How to test" in the session reply). Tell me: cannula bends (10 / 25 / 45°) right?
   needle speed (10 mm a press, 8 mm/s held)? Is the needle easy to see in the scope picture? FPS with the needle out.
-- R5 (only after the owner says go): outside-in (foam windows, OI needle, grasper). Then R6, before step 3.
+- Owner: print docs/oiwindow_template.pdf (100 %), cut the 4 windows, foam + rubber, calibrate each window (Outside-in
+  page), test R5 on the Quest. Tell me: window places right? needle feel / buzz? grasper easy to aim at the end / loop?
+- R6 (only after the owner says go). Then step 3.
 - Owner: test R1 on the Quest (if not done): debug stitches, both spacings, pull with the probe, sutures in the scope picture.
 - Owner: try the PM horn position on the Quest (medial posterior horn view with / without turn-out and pie-crust). If the
   turn-out should pivot elsewhere (e.g. more medial), or a different default, say so (js/kneemotion.js stressedAt, posefit PM).
@@ -300,5 +336,9 @@
   different heights both enter the upper surface = horizontal stitch. No skin puncture marks yet (R5).
 - Repair R4: live pass analysis ~8 times a second while the needle moves (0.1-0.3 ms in Node): check FPS on the Quest. In
   the emulator (slow frames, dt capped 0.1 s) the held-trigger advance is slower than 8 mm/s; on the Quest it is real time.
+- Repair R5: window places come from the template knee placement; the side windows only match the virtual skin at 90° /
+  Valgus. The lateral skin is ~57 mm inside the lateral window (air gap: the needle runs in air first). The grasper "grab"
+  needs its drawn tip within 5 mm of the suture end / loop (tested in the browser with a simulated tip; check on the Quest
+  that it is reachable through AL / AM). The OI suture, loop and grasper do not push torn parts. IPBSN course APPROXIMATE.
 - Repair R3: the assistant view renders every 2nd frame (320 px, extra draw calls): check FPS on the Quest with an incision
   open; turn it off on the Repair page if FPS drops.

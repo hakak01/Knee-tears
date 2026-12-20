@@ -129,7 +129,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => __pos('Extension'));
   await page.waitForFunction(() => __app.settings.box.pose.id === 'ext' && !__app.kneePose.moving() && __app.kneePose.res, null, { timeout: 15000 }); await sleep(800);
   const a = await page.evaluate(() => __d());
-  ok(a.vis && a.onKnee && a.n === 16 && a.room && a.assistBit && !a.scopeSees && a.bad === 0, `${a.n} danger structures drawn on the knee (room view + assistant layer, not the scope picture)`);
+  ok(a.vis && a.onKnee && a.n === 17 && a.room && a.assistBit && !a.scopeSees && a.bad === 0, `${a.n} danger structures drawn on the knee (room view + assistant layer, not the scope picture)`);
   ok(!a.inc && a.cut === 0 && !a.capsule && !a.spoon && !a.board && /No posterior incision/.test(a.incText), 'no incision yet: skin whole, no capsule / spoon / assistant board');
   await page.evaluate(() => __rp(/^Danger /));
   const a2 = await page.evaluate(() => __d());

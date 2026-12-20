@@ -13,6 +13,9 @@
 // Sawbones mode is untouched: nothing here runs unless settings.box.on is true (only the overlay hides itself).
 // The instruments are the SAME rods as in Sawbones mode (js/rod.js scope, js/probe.js probe), already smoothed by the One Euro
 // filter in js/track.js. This module only bends the mount pose afterwards so the rod passes through the hole it is in.
+// knee-tears repair R5: with the left rod = OI needle (settings.repair.rod 'oi') the probe looks at the foam WINDOWS instead of
+// the holes (ctx.oiWindows(): room rectangles, js/oiwindow.js): where the rod crosses a window is its hole ('oi', this.oiHole,
+// fixed until it leaves: the foam holds it); bone + cartilage stop the drawn needle (as the scope), the menisci do not.
 import * as THREE from 'three';
 import * as S from './settings.js';
 import { kneePlacement, boxFrame, distText, HoleLock, Sampler, LineSampler, linePivot, swingGrade, depthText, dist, HOLE_IDS, HOLE_NAMES, IN_RADIUS_M,
@@ -21,6 +24,7 @@ import { kneePlacement, boxFrame, distText, HoleLock, Sampler, LineSampler, line
 import { gradient } from './sdf.js';
 import { HUB_END_M } from './scopemodel.js';
 import { ANIM_S } from './posemath.js';
+import { windowEntry, OI } from './outsidemath.js';   // knee-tears repair R5: the OI needle through a foam window
 
 const RETOUCH_LIMIT_MM = 2;    // target: re-touch of a hole within 2 mm of its saved point
 // "Calibrate box": AL, AM, LOW, then (v4.5) w1 + w2 = 2 scope-tip touches on the outside of the front wall (A = skip both), then
@@ -143,7 +147,7 @@ export class BoxMode {
   portalWarn() {
     const p = this.on && this.frame ? this.kneeT() : null;
     if (!p) return [];
-    const off = ['scope', 'probe'].filter(n => { const id = this.cur[n].id; return id && id !== p.ids.al && id !== p.ids.am; });
+    const off = ['scope', 'probe'].filter(n => { const id = this.cur[n].id; return id && id !== 'oi' && id !== p.ids.al && id !== p.ids.am; });   // repair R5: not a window
     return off.length ? [`${off.map(n => NAME[n]).join(' + ')}: use`, `${HOLE_NAMES[p.ids.al]} + ${HOLE_NAMES[p.ids.am]}`] : [];
   }
   kneeText() { const p = this.kneeT(); return p ? p.text : (this.on ? (this.frame ? 'Knee: atlas not loaded yet.' : 'Calibrate the box and the knee is placed on the AL and AM holes.') : ''); }
@@ -404,7 +408,15 @@ export class BoxMode {
     mount.updateMatrixWorld(true);
     const Hw = g.H.clone().applyMatrix4(mount.matrixWorld);
     const dw = g.dir.clone().applyQuaternion(mount.quaternion).normalize();
-    const r = lock.step(Hw.toArray(), dw.toArray(), g.L, this.frame, id => this.cur[other].id === id);
+    // knee-tears repair R5: the OI needle goes through a window (its crossing point = the hole), never a box hole
+    let only = null;
+    if (name === 'probe' && this.oiRod) {
+      if (lock.id && lock.id !== 'oi') lock.reset();
+      if (lock.id === 'oi' && this.oiHole) only = { oi: this.oiHole };
+      else { lock.reset(); this.oiHole = this._winEntry(Hw, dw, g.L); only = this.oiHole ? { oi: this.oiHole } : {}; }
+    } else if (name === 'probe' && lock.id === 'oi') { lock.reset(); this.oiHole = null; }
+    const r = lock.step(Hw.toArray(), dw.toArray(), g.L, this.frame, id => this.cur[other].id === id, only);
+    if (name === 'probe' && !r.id) this.oiHole = null;
     cur.L = g.L;
     // knee-tears: no buzz when an instrument locks into / leaves a box hole
     if (!r.id) return;
@@ -415,6 +427,16 @@ export class BoxMode {
     mount.updateMatrixWorld(true);
     cur.id = r.id; cur.f = r.f;
     if (r.id !== was) this.stopD[name] = null;   // new hole: the depth stop starts again at the hole
+  }
+
+  /** knee-tears repair R5: the left rod is the OI needle. */
+  get oiRod() { return !!(S.settings.repair && S.settings.repair.rod === 'oi'); }
+  /** repair R5: the window the rod (handle Hw, direction dw, length L; room) is going through: { p (crossing), n, win } or null. */
+  _winEntry(Hw, dw, L) {
+    const ws = this.c.oiWindows ? this.c.oiWindows() : [];
+    const H = Hw.toArray(), tip = Hw.clone().addScaledVector(dw, L).toArray();
+    for (const w of ws) { const X = windowEntry(w, H, tip); if (X) return { p: X, n: w.n, win: w.id }; }
+    return null;
   }
 
   /** Call every frame in MR, AFTER the mounts were updated (smoothed) by js/track.js. */
@@ -470,10 +492,14 @@ export class BoxMode {
   /** One instrument in its hole: drawn depth = the hand's depth, or less where its tip meets the knee. Moves the mount. */
   _stop(name, mount, cur, k, s) {
     const M = k.toScan, V = this._v, h = cur.f;
-    const holePt = this.frame.holes[cur.id].p;
+    const holePt = cur.id === 'oi' ? this.oiHole.p : this.frame.holes[cur.id].p;   // repair R5: the window crossing
     const hole = V.fromArray(holePt).applyMatrix4(M).toArray(), d = this._w.fromArray(h.d).transformDirection(M).toArray();
     let pts, r, eng = null;
-    if (name === 'scope') {
+    if (name === 'probe' && cur.id === 'oi') {   // knee-tears repair R5: the OI needle: bone + cartilage stop it, it passes the menisci
+      pts = [{ o: [0, 0, 0], r: OI.needleR, men: false }];
+      r = stopDepth(clearance(pts, hole, d, k.hard, k.men), this.stopD[name], h.depth);
+      this.menEng = null;
+    } else if (name === 'scope') {
       pts = [{ o: [0, 0, 0], r: STOP.scopeGapM, men: !!S.settings.scope.menisciStop }];
       r = stopDepth(clearance(pts, hole, d, k.hard, k.men), this.stopD[name], h.depth);
     } else {   // probe: the bend is on the rod line; the hook leg and its round tip stick out sideways. A meniscus gives a little.

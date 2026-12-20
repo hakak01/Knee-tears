@@ -1,7 +1,7 @@
 // knee-tears repair R3: danger structures, posterior incision, spoon (js/dangermath.js, models/knee/danger.json from
 // tools/parts/danger.mjs). Needs `npm install` in tools/parts (reads the Draco knee). Run from the repo root:
 //   node tests/danger.test.mjs
-// Checks: the file (16 structures: nerves 2-3 mm, vessels 5-7 mm, muscles / tendons, weights, capsule patch); every
+// Checks: the file (17 structures (repair R5: + the infrapatellar branch of the saphenous nerve): nerves 2-3 mm, vessels 5-7 mm, muscles / tendons, weights, capsule patch); every
 // structure inside the skin, off the bones and (nerves / vessels) outside the capsule as built AND in the 5 knee positions
 // (bent like the skin); the Atbasi 2019 check: the nearest nerve to the capsule exit of an inside-out needle (from the
 // opposite portal) through a posterior-horn longitudinal tear, medial and lateral, at 90° and in extension (±5 mm of the
@@ -40,8 +40,14 @@ const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'models/knee/tears.json'
 {
   const st = D.structures, kinds = {}; for (const s of st) kinds[s.kind] = (kinds[s.kind] || 0) + 1;
   const need = ['saph', 'gsv', 'sart', 'grac', 'semimem', 'gastM', 'itb', 'biceps', 'cpn', 'gastL', 'popA', 'popV', 'tibN'];
-  ok(st.length === 16 && need.every(id => st.some(s => s.id === id)) && st.filter(s => s.branchOf === 'saph').length >= 1 && st.filter(s => s.branchOf === 'saph').length <= 4,
+  ok(st.length === 17 && need.every(id => st.some(s => s.id === id)) && st.filter(s => s.branchOf === 'saph').length >= 1 && st.filter(s => s.branchOf === 'saph').length <= 4,
     `danger.json: ${st.length} structures (${Object.entries(kinds).map(([k, v]) => `${v} ${k}s`).join(', ')}), ${st.filter(s => s.branchOf).length} posteromedial saphenous branches`);
+  // repair R5: the infrapatellar branch of the saphenous nerve: anteromedial, below the joint line in front, not a posteromedial branch
+  const ip = st.find(s => s.id === 'ipbsn'), ipp = [];
+  if (ip) for (let i = 0; i < ip.base.length; i += 3) ipp.push([ip.base[i], ip.base[i + 1], ip.base[i + 2]]);
+  const ipFront = ipp.filter(p => p[2] > 0 && Math.atan2(p[0], p[2]) < 60 * Math.PI / 180), ipLow = ipFront.length ? Math.max(...ipFront.map(p => p[1])) : 1;
+  ok(ip && ip.kind === 'nerve' && !ip.branchOf && ipFront.length > 10 && ipFront.every(p => p[0] > -0.005) && ipLow < 0.0,
+    `infrapatellar branch (repair R5): ${ipp.length} points, ${ipFront.length} anteromedial (< 60° from the front), all medial, highest in front ${f1(ipLow * 1000)} mm (below the joint line)`);
   const nervesOK = st.filter(s => s.kind === 'nerve').every(s => s.r * 2000 >= 2 - 1e-6 && s.r * 2000 <= 3 + 1e-6);
   const vesselsOK = st.filter(s => s.kind === 'vessel').every(s => s.r * 2000 >= 5 - 1e-6 && s.r * 2000 <= 7 + 1e-6);
   ok(nervesOK && vesselsOK, 'nerves 2-3 mm, vessels 5-7 mm across (SPEC)');

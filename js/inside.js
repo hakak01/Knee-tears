@@ -16,7 +16,7 @@ import { SCOPE_LAYER } from './scope.js';
 import { scopeLook } from './optics.js';
 import { ASSIST_LAYER } from './danger.js';
 import { analysePass, needleBuzz } from './repairmath.js';
-import { IO, advance, needleAt, passReady, takeReady, liveLines, along } from './insidemath.js';
+import { IO, advance, needleAt, passReady, takeReady, liveLines, along, ROD_MODES } from './insidemath.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const fresh = () => ({ locked: false, B: null, e: null, L: 0, want: 0, stop: null, recorded: 0, pass: null, tried: false, takeT: 0 });
@@ -45,13 +45,15 @@ export class InsideOut {
   get on() { return settings.repair && settings.repair.rod === 'io'; }
   get tip() { const n = this.n; return n.locked ? needleAt(n.B, n.e, n.L) : null; }
 
-  /** Left rod: probe <-> IO cannula (OI needle and grasper come in R5). */
+  /** Left rod: probe / IO cannula / OI needle / grasper (repair R5: all four). */
   setRod(mode) {
-    settings.repair.rod = mode === 'io' ? 'io' : 'probe';
-    this.reset(mode === 'io' ? 'IO cannula on the left rod. Trigger = needle 10 mm, hold = slow, grip = pull back.' : 'Probe on the left rod.');
+    settings.repair.rod = ROD_MODES.includes(mode) ? mode : 'probe';
+    this.reset({ io: 'IO cannula on the left rod. Trigger = needle 10 mm, hold = slow, grip = pull back.',
+      oi: 'OI needle on the left rod: push it through a foam window of the box.', grasp: 'Grasper on the left rod: through a portal; trigger = close the jaws.' }[settings.repair.rod] || 'Probe on the left rod.');
     changed();
   }
-  cycleRod() { this.setRod(this.on ? 'probe' : 'io'); }
+  /** Short Y: the next left rod mode. */
+  cycleRod() { const r = settings.repair.rod || 'probe'; this.setRod(ROD_MODES[(ROD_MODES.indexOf(r) + 1) % ROD_MODES.length]); }
 
   /** Needle back in the cannula (a new one loaded). */
   reset(msg = '') {

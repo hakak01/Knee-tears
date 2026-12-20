@@ -18,7 +18,8 @@ clone it next to this repo and search only what you need). Changes for knee-tear
   collision.glb (simplified invisible copies), knee_sdf.bin (distance fields from the collision copies), manifest.json
   (frame, portals, numbers), motion.json (flexion table), soft.glb / soft.json / soft_cavity.bin (soft tissue),
   tears/*.glb (36 pre-cut menisci: 18 step 2A + 18 step 2B) + tears.json, skin.glb + skin.json (repair R2: made-up skin, no Draco),
-  danger.json (repair R3: approximate nerves / vessels / muscles + posterior capsule patch + landmarks).
+  danger.json (repair R3: approximate nerves / vessels / muscles + posterior capsule patch + landmarks; R5 added the
+  infrapatellar branch of the saphenous nerve `ipbsn`: 17 structures).
 - `docs/box_template.pdf` + `.json` = the smaller box (repair R2), made by `node tools/template/box.mjs` (needs tools/parts npm install).
 - `assets/oks008/stl/` = the 16 source STLs (CC BY 4.0). `tools/motion/oks003_motion.json` = Kn33-box motion (source).
 
@@ -34,6 +35,9 @@ clone it next to this repo and search only what you need). Changes for knee-tear
    `danger.mjs` (repair R3, ~3 s, after skin.mjs): danger.json (DANGER list: control points [angle°, y mm, depth under skin];
    ROOM clearances; capsule patch CAPS; landmarks; incision / spoon defaults).
    Not in the build: `node ../template/box.mjs` (`npm run box`) = box template from the knee placement (tools/template/boxfit.mjs).
+   `node ../template/oiwindow.mjs` (repair R5) = docs/oiwindow_template.pdf + docs/oiwindow.json (4 OI foam windows, from the
+   meniscus horns at 90° and bodies at 90° / Valgus in the small box) and prints OI_WINDOWS_MM (copy into js/outsidemath.js
+   by hand; tests/outside.test.mjs checks they match). Both templates share tools/template/pdf.mjs.
 
 ## Knee frame (metres in the app, mm in tools)
 Origin = middle of the two tibial plateau centres; +x medial, +y up the tibial shaft, +z front. oks008 MRI frame:
@@ -85,8 +89,8 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   danger.setPose after the skin. repairmath `outside()` = needle outside the meniscus (spoon stop, nearest structure);
   repair.js tie() -> knot warning. `settings.repair {side off|medial|lateral, medial/lateral {backMM, upMM}, spoon, danger,
   assist}`. Repair page bottom half (y 540-870). `js/skin.js` setCut(fn) = per-vertex 'cut' attribute, shader discard.
-- Repair R4 (inside-out in MR; code marked "repair R4"): `js/insidemath.js` (Node-tested: ROD_MODES / ROD_READY (probe, io now;
-  oi, grasp = R5), ZONES ant 10° / mid 25° / post 45° (APPROXIMATE), CURVES left / right, IO constants, cannulaFrame (curved end
+- Repair R4 (inside-out in MR; code marked "repair R4"): `js/insidemath.js` (Node-tested: ROD_MODES / ROD_READY (probe, io, oi,
+  grasp: all ready since R5), ZONES ant 10° / mid 25° / post 45° (APPROXIMATE), CURVES left / right, IO constants, cannulaFrame (curved end
   ending at the calibrated tip; corner = bend start), advance (straight needle, bone + spoon stop, 0.25 mm checks), passReady
   (crossed the meniscus and capsule passed / on the spoon), takeReady, liveLines), `js/inside.js` (InsideOut: needle line
   locked in the knee frame at the first trigger press; trigger press +10 mm, held = 8 mm/s, grip held = pull back; buzz
@@ -98,6 +102,17 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   io.update after box.afterKnee; no probe buzz / torn-part drag / monitor grab with the cannula (boxmode `probeBuzz`).
   Menu: "Needle" page (`pages.needle`, from the Repair page "Inside-out ▸"; Repair tab stays lit). `settings.repair.rod`
   ('probe' | 'io'), `settings.repair.io {zone, curve}`.
+- Repair R5 (outside-in in MR; code marked "repair R5"): `js/outsidemath.js` (Node-tested: OI_WINDOWS_MM (box frame mm,
+  fal / fam = front wall beside AL / AM (anterior horns), med = RIGHT wall, lat = LEFT wall (bodies)), windowFromTouches
+  (4 scope-tip corners -> checked: flat, sides, convex order), windowToRoom, windowEntry (rod crossing), passPath (tip ->
+  window entry, read like an IO pass), STEPS needle1 -> grab -> pullout -> needle2 -> thread -> pull (Menge 2016), feedReady,
+  apartMM, hint (Rodeo 2000)), `js/oiwindow.js` (OIWindows: outlines, corner calibration with the scope tip + right trigger,
+  saved in `settings.repair.oiwin` {id: {has, corners (box m), date}}; settings.js `oiwinOf` loads it), `js/outside.js`
+  (OutsideIn: needle live analysis / buzz / skin puncture marks, Feed suture / loop, grasper grab / pull out, loop, Pull loop
+  -> repair.makeStitch (s.oi), tie; `oi.sim` = {needle, grasper} override for tests). Left rod modes now probe / io / oi
+  (thin straight needle) / grasp (jaws, left trigger = close); short Y cycles all 4. boxmode: OI needle locks on its window
+  crossing as hole 'oi' (`HoleLock.step(..., only)`, `this.oiHole`), never a box hole; bone stop = needle radius, no
+  meniscus stop. Menu "Outside-in" page (`pages.oi`, Repair page "Outside-in ▸"); left buzz only for probe / OI needle.
 - Repair R1 (shared engine; new code marked "repair" in comments): `js/repairmath.js` (Node-tested maths: `analysePass` = needle
   path (knee frame) -> entry / exit, surface upper / lower / edge, crosses the tear, bites each side (mm), angle to the tear,
   capsule exit (soft_cavity wall + 2 mm, approximate), skin exit (R2: env.skinHit, straight on up to 150 mm); `makeStitch` vertical / horizontal / oblique;
@@ -110,10 +125,10 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   Remove last stitch, Reset tear. Repairable: long, bucket (only reduced), radial.
 
 ## Tests (run from repo root)
-- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside>.test.mjs` (tear, repair, skin, danger, inside need tools/parts npm install);
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside|outside>.test.mjs` (tear, repair, skin, danger, inside, outside need tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4|vr5>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

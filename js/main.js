@@ -43,10 +43,13 @@ import { Repair } from './repair.js';
 import { Skin } from './skin.js';
 import { Danger } from './danger.js';
 import { InsideOut } from './inside.js';
+import { OutsideIn } from './outside.js';      // knee-tears repair R5
+import { OIWindows } from './oiwindow.js';     // knee-tears repair R5
+import { WIN_NAME } from './outsidemath.js';
 import { swapHands } from './hands.js';
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.7.0';   // knee-tears repair R4 (inside-out cannula + needle in MR) after R3
+export const APP_VERSION = '0.8.0';   // knee-tears repair R5 (outside-in: foam windows, OI needle, grasper) after R4
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -125,7 +128,8 @@ const box = new BoxMode({ scene, rod, probe, rodMount, probeMount,
   kneeSDF: () => (contact.notReady() ? null : { toScan: kneeToScan, hard: contact.hardDist, men: (x, y, z) => parts.menTouch(x, y, z), tissue: p => contact.tissue(p),
     inJoint: p => parts.inCavity(p), outside: p => parts.outsideJoint(p) }),   // v4.2 "Probe to joint" (js/boxmode.js _passFront)
   frozen: role => (role === 'left' ? probeTrack : rodTrack).frozen,
-  probeBuzz: () => !io.on,                       // knee-tears repair R4: the IO cannula on the meniscus does not buzz (the needle does)
+  probeBuzz: () => leftRod() === 'probe',        // knee-tears repair R4 / R5: only the probe buzzes on the meniscus (needles: their own buzz)
+  oiWindows: () => oiwin.room(),                 // knee-tears repair R5: the foam windows (room) for the OI needle
   pulse: (role, k, ms) => xr.pulse(role, k, ms), changed: () => {} });
 
 // ---------- phase 2: scope, contact, knee positions ----------
@@ -148,6 +152,24 @@ const repair = new Repair({ knee, parts, tear, skin, danger });
 // knee-tears repair R4: the inside-out cannula (left rod mode) and its needle (left trigger / grip), drawn in room + scope picture
 const io = new InsideOut({ repair, hard: p => (knee.sdf && knee.place ? scope.hardDist(p[0], p[1], p[2]) : 1) });   // knee-frame point [x, y, z]
 scene.add(io.group);
+// knee-tears repair R5: outside-in: the foam windows of the box (calibration + outlines), the OI needle / grasper sequence
+const leftRod = () => (S.settings.repair && S.settings.repair.rod) || 'probe';
+const oiwin = new OIWindows({ box, scopeTip: () => scopeTipRaw(), pulse: (k, ms) => xr.pulse('right', k, ms), changed: () => {} });
+scene.add(oiwin.group);
+const oi = new OutsideIn({ repair, skin, hard: p => (knee.sdf && knee.place ? scope.hardDist(p[0], p[1], p[2]) : 1) });
+scene.add(oi.group);
+const toKnee = v => v.clone().applyMatrix4(kneeToScan).toArray();
+/** repair R5: the OI needle in a window: its drawn tip and the window crossing (knee frame), or null. */
+const oiNeedle = () => {
+  if (leftRod() !== 'oi' || !knee.place || !probeLive() || box.cur.probe.id !== 'oi' || !box.oiHole) return null;
+  return { tip: toKnee(probe.pointsWorld().tip), entry: toKnee(new THREE.Vector3(...box.oiHole.p)), win: box.oiHole.win, winName: WIN_NAME[box.oiHole.win] + ' window' };
+};
+/** repair R5: the grasper: tip (knee frame), in a box hole (a portal) + that hole's point, or null. */
+const oiGrasper = () => {
+  if (leftRod() !== 'grasp' || !knee.place || !probeLive()) return null;
+  const id = box.cur.probe.id, h = id && id !== 'oi' && box.frame ? box.frame.holes[id] : null;
+  return { tip: toKnee(probe.pointsWorld().tip), inHole: !!h, portal: h ? toKnee(new THREE.Vector3(...h.p)) : null };
+};
 /** repair R4: the drawn IO cannula's tip and needle direction (knee frame), or null (not the cannula / not in the joint). */
 const ioCannula = () => (io.on && knee.place && probeLive() && !box.probeFront
   ? { tip: probe.pointsWorld().tip.applyMatrix4(kneeToScan).toArray(), e: probe.exitWorld().transformDirection(kneeToScan).toArray() } : null);
@@ -159,12 +181,12 @@ const noBuzz = () => {};                        // knee-tears: haptics only for 
 const kneeToScan = new THREE.Matrix4();         // room -> knee frame (inverse of the placement), set every frame
 const contact = new Contact({ parts, hardDist: (x, y, z) => scope.hardDist(x, y, z), toScan: () => (knee.place ? kneeToScan : null),
   probe, probeOK: () => probeLive() && !box.probeFront, rod, scopeOK: () => rodMount.visible && !rodTrack.frozen,
-  haptic: (role, k, ms) => { if (role === 'left' && io.on) return; xr.pulse(role, k, ms); } });   // repair R4: cannula: no buzz   // v4.2: no scuffs on the way in
+  haptic: (role, k, ms) => { if (role === 'left' && leftRod() !== 'probe') return; xr.pulse(role, k, ms); } });   // repair R5: OI needle / grasper too   // repair R4: cannula: no buzz   // v4.2: no scuffs on the way in
 // knee-tears: how far the probe presses into the meniscus now (mm, box contact stop), for the 'moves the meniscus' buzz
 contact.menPressMM = () => { const st = box.cur.probe.stop; return st && st.tissue === 'meniscus' ? st.push * 1000 : 0; };
 contact.tearMoveMMs = () => tear.speedMMs;      // knee-tears step 2A: ...and while it moves a torn part
 /** knee-tears step 2A: the REAL probe tip (hand, before the contact stop slides the drawn probe back), knee frame, or null. */
-const realProbeTip = () => (knee.place && probeLive() && !box.probeFront && !io.on ? probe.pointsWorld().tip.applyMatrix4(kneeToScan).toArray() : null);
+const realProbeTip = () => (knee.place && probeLive() && !box.probeFront && leftRod() === 'probe' ? probe.pointsWorld().tip.applyMatrix4(kneeToScan).toArray() : null);
 scope.probePoints = () => (probeLive() && S.settings.probe.inScope ? probe.pointsWorld() : null);   // the hook in the picture, pushes tissue
 // phase 3: triangulation drill (probe tip in the picture, 5 targets) and the timed diagnostic tour (9 stops)
 const tri = new Triangulation({ parts, scope, probe, rod, contact, probeOK: probeLive, scopeOK: () => rodMount.visible && !rodTrack.frozen,
@@ -214,7 +236,7 @@ const tipText = () => {
   return d === null ? 'Rod tip: knee not placed yet' : d >= 0 ? `Rod tip to bone / cartilage: ${(d * 1000).toFixed(1)} mm` : `Rod tip INSIDE bone by ${(-d * 1000).toFixed(1)} mm`;
 };
 const menu = createMenu({ S, calib, box, knee, tipText, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
-  probeCal, shaft, tri, tour, parts, tear, repair, skin, danger, io, swapHands: () => swapHandsNow(),
+  probeCal, shaft, tri, tour, parts, tear, repair, skin, danger, io, oi, oiwin, swapHands: () => swapHandsNow(),
   monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
   cycleLook: () => { const L = ['solid', 'see', 'off']; S.settings.kneeLook = L[(L.indexOf(S.settings.kneeLook) + 1) % 3]; S.changed(); } });
@@ -225,18 +247,20 @@ xr.onXButton = () => placeInFront(menu.panel.mesh, 0.55, 0.28, 0.12);
 xr.onRightTrigger = () => {
   const tab = menu.tab();
   if (tab === 'rod') calib.trigger(); else if (tab === 'box') box.trigger();
+  else if (tab === 'oi') oiwin.trigger();        // knee-tears repair R5: window corner touches
   else if (tab === 'probe') { if (shaft.active()) shaft.trigger(); }
   else if (tab === 'drill') tri.start(); else if (tab === 'tour') tour.trigger();
 };
 xr.onAButton = () => {
   const tab = menu.tab();
   if (tab === 'rod') calib.next(); else if (tab === 'box') box.aButton();
+  else if (tab === 'oi') oiwin.cancel();         // knee-tears repair R5
   else if (tab === 'probe') { if (shaft.active()) shaft.cancel(); else probeCal.next(); }
   else if (tab === 'drill') tri.skip(); else if (tab === 'tour') tour.skip();
 };
 xr.onLeftTrigger = () => { if (menu.tab() === 'probe' && !shaft.active()) probeCal.trigger(); };   // probe calibration steps
 xr.onLeftStick = () => { kneePose.next(); };   // next knee position (knee-tears: no buzz)
-xr.onYButton = () => io.cycleRod();             // knee-tears repair R4: short Y press = probe <-> IO cannula
+xr.onYButton = () => io.cycleRod();             // knee-tears repair R4 / R5: short Y press = next left rod (probe, IO cannula, OI needle, grasper)
 
 // ---------- the OR monitor: saved in the box frame (comes back with the box), else in the room ----------
 const monitor = scope.monitor;
@@ -271,7 +295,7 @@ function monitorText() {
 // left grip button with the left laser on the monitor: grab it; let go: save
 xr.onLeftSqueeze = (down, s) => {
   if (!down) { if (grab) { grab = null; saveMonitor(); } return; }
-  if (!monitor.visible || box.cur.probe.id || io.n.locked) return;   // probe in a hole: a squeeze is the probe grip, not a grab (R4: needle out = pull back)
+  if (!monitor.visible || box.cur.probe.id || io.n.locked || oi.on) return;   // probe in a hole: a squeeze is the probe grip, not a grab (R4: needle out = pull back)
   xr.raycaster.setFromXRController(s.ctrl);
   if (!xr.raycaster.intersectObjects(scope.grabMeshes, false).length) return;
   s.ctrl.updateMatrixWorld();
@@ -295,6 +319,7 @@ function updateScopeInfo() {
   if (box.flash) scope.warn.unshift(box.flash);
   scope.warn.push(...box.portalWarn());   // the rod is in a hole that is not a portal in this position
   scope.warn.push(...io.monitorWarn());   // knee-tears repair R4: needle on a danger structure / on bone, cannula moved
+  scope.warn.push(...oi.monitorWarn());   // knee-tears repair R5: OI needle on a danger structure
   scope.drawInfo();
 }
 
@@ -454,6 +479,12 @@ renderer.setAnimationLoop(time => {
     // knee-tears repair R4: the IO needle (left trigger = advance, grip = pull back; not on the Probe page: calibration)
     io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && menu.tab() !== 'probe', grip: xr.leftGripHeld, place: knee.place ? knee.group.matrix : null });
     if (io.buzz && S.settings.contact.buzz) xr.pulse('left', io.buzz[0], io.buzz[1]);   // needle tip in the meniscus, moving
+    // knee-tears repair R5: outside-in (OI needle in a window / grasper in a portal; left trigger = grasper jaws)
+    oiwin.update(t); oiwin.draw(menu.tab() === 'oi' || leftRod() === 'oi');
+    const oiTrig = xr.leftTriggerHeld && menu.tab() !== 'probe';
+    probe.setJaws(leftRod() === 'grasp' && oiTrig);
+    oi.update(dt, { needle: oiNeedle(), grasper: oiGrasper(), trig: oiTrig, place: knee.place ? knee.group.matrix : null });
+    if (oi.buzz && S.settings.contact.buzz) xr.pulse('left', oi.buzz[0], oi.buzz[1]);   // OI needle tip in the meniscus, moving
     scope.redEdge = box.redEdge();               // red edge of the scope picture while pushing
     if (placeFrames > 0 && --placeFrames === 0) {
       placeInFront(menu.panel.mesh, 0.55, 0.28, 0.12);
@@ -466,7 +497,7 @@ renderer.setAnimationLoop(time => {
     contact.update(dt);                          // probe tip / hook / shaft and scope sheath on cartilage = scuff
     parts.showSoft();                            // soft tissue on / off (Knee page)
     tri.update(); tour.update(dt);               // drill + tour (after the scope picture of this frame)
-    scope.tourLines = tour.state === 'run' ? tour.monitorLines() : [...tri.monitorLines(), ...tour.monitorLines(), ...io.monitorLines()];
+    scope.tourLines = tour.state === 'run' ? tour.monitorLines() : [...tri.monitorLines(), ...tour.monitorLines(), ...io.monitorLines(), ...oi.monitorLines()];
     if (debug.tick(dt)) {
       scope.setFps(debug.fps);                   // knee-tears: frame rate on the monitor (target: steady 72)
       debug.set('rod', rodMount.visible ? `Rod tip ${mm(rod.tipWorld(tmp))} · ${rodTrack.stateText()}` : `Rod: ${rodTrack.stateText()}`);
@@ -478,10 +509,10 @@ renderer.setAnimationLoop(time => {
     }
     menu.panel.draw();
   } else if (debug.tick(dt)) { debug.set('mode', 'Desktop view (drag to turn the knee)'); debug.show(); }
-  if (!renderer.xr.isPresenting) { repair.update(); io.update(dt, { place: knee.place ? knee.group.matrix : null }); }   // repair R1 / R4: desktop view too
+  if (!renderer.xr.isPresenting) { repair.update(); io.update(dt, { place: knee.place ? knee.group.matrix : null }); oi.update(dt, { place: knee.place ? knee.group.matrix : null }); }   // repair R1 / R4 / R5: desktop view too
   renderer.render(scene, camera);
 });
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow, tear, repair, skin, danger, io };
+  swapHandsNow, tear, repair, skin, danger, io, oi, oiwin };

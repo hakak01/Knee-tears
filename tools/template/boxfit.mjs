@@ -73,9 +73,10 @@ export async function fitAll(holes, step = 2) {
     const cavity = posed.map(box), reachable = reach.map(box);
     const sk = new Float32Array(S.pos.length); skinPose(S.pos, W, r.F, r.P, sk);
     const skin = []; for (let i = 0; i < sk.length; i += 3) skin.push(box([sk[i], sk[i + 1], sk[i + 2]]));
-    out[id] = { name: POSE_SHORT[id], flex: r.flexDeg, site, cavity, reachable, skin, alErrMM: pl.errMM.al, amErrMM: pl.errMM.am, ids: pl.ids };
+    out[id] = { name: POSE_SHORT[id], flex: r.flexDeg, site, cavity, reachable, skin, alErrMM: pl.errMM.al, amErrMM: pl.errMM.am, ids: pl.ids,
+      box, R, t, F: r.F, P: r.P, portals: pn };   // repair R5: knee point (m) -> box (mm) (= R p + t, m, with makeFrame); femur / patella pose; portals (mm)
   }
-  return { out, nCavity: cav.length, frame };
+  return { out, nCavity: cav.length, frame, K };
 }
 
 export const ext = pts => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];

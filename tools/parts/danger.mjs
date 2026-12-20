@@ -42,6 +42,11 @@ export const DANGER = [
     pts: [[146, 12, 4], [139, 6, 5.5], [133, 1, 7]] },
   { id: 'saphB3', glide: 1, name: 'saphenous nerve branch', kind: 'nerve', side: 'medial', r: 1.0, color: NERVE, branchOf: 'saph',
     pts: [[142, -20, 3], [135, -25, 4.5], [129, -29, 6]] },
+  // knee-tears repair R5 (SPEC): the INFRAPATELLAR BRANCH of the saphenous nerve (approximate): leaves the saphenous nerve
+  // near the joint line, runs forward and down across the anteromedial knee below the patella, toward the tibial tubercle
+  // (at risk with the AM portal and anteromedial outside-in needles). Subcutaneous; no flexion glide.
+  { id: 'ipbsn', name: 'infrapatellar branch of the saphenous nerve', kind: 'nerve', side: 'medial', r: 1.0, color: NERVE,
+    pts: [[143, 16, 4], [128, 10, 3], [108, 1, 2.5], [86, -9, 2.2], [62, -17, 2], [40, -23, 2], [20, -27, 2]] },
   { id: 'gsv', glide: 1, name: 'great saphenous vein', kind: 'vessel', side: 'medial', r: 2.5, color: VEIN,
     pts: [[124, 116, 3], [129, 60, 3], [136, 22, 3], [138, 0, 3], [133, -22, 3], [124, -45, 3], [117, -74, 3]] },
   { id: 'sart', glide: 1, name: 'sartorius', kind: 'muscle', side: 'medial', w: 16, t: 5, color: MUSCLE,

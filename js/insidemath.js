@@ -21,7 +21,7 @@ const nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l];
 
 export const ROD_MODES = ['probe', 'io', 'oi', 'grasp'];
 export const ROD_NAME = { probe: 'Probe', io: 'IO cannula', oi: 'OI needle', grasp: 'Grasper' };
-export const ROD_READY = { probe: true, io: true };      // OI needle and grasper come with R5 (outside-in)
+export const ROD_READY = { probe: true, io: true, oi: true, grasp: true };   // repair R5: OI needle + grasper (outside-in)
 /** Cannula zones: bend of the curved end (deg) over its last arcMM. APPROXIMATE (zone-specific cannulas: anterior bends
  *  least, posterior most; makers give no angles). */
 export const ZONES = {
