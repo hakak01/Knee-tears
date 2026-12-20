@@ -64,7 +64,9 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
 - Haptics: `js/contactmath.js` `pulseFor` / `meniscusBuzz`, `js/contact.js`, `js/boxmode.js` — vibration ONLY for the
   probe on the meniscus or a torn part (touch, slide, press, moving a held torn part; bucket / flap half-way pulse).
   Calibration "hold still / captured" buzzes are kept.
-- `js/tri.js` / `trimath.js` (5 drill targets), `js/tour.js` / `tourmath.js` (tour stops).
+- `js/tri.js` / `trimath.js` (5 drill targets), `js/tour.js` / `tourmath.js` (tour stops): NOT on the panel and not run since
+  20 Dec 2026 (owner request); tri.point() still used by tests. Monitor / panel move: main.js `grabScreen` (either grip,
+  laser on it; not on the tune page, not the left tool grip, not while the knee is pulled out), xr.js `getGrabbables`.
 - Tears (step 2A): `js/tear.js` (Tear class: select / reset, swaps the meniscus mesh via `knee.setMeniscus`, follows the
   slide via `knee.menHook`, probe drag in `update(dt, realProbeTip)` from main.js, `dist` for `parts.menTouch`),
   `js/tearmath.js` (models, moves, tear-aware distance, `dragStep`), menu Tear tab, `settings.tear {type, men, loc}`.
@@ -139,14 +141,14 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   R5; sutures = blue tubes, children of the meniscus mesh (room) and its scope copy (SCOPE_LAYER), each point tied to the
   nearest meniscus vertex on its side of the tear). The hold lives in `js/tearmath.js` (`m.hold`: a -> 0..1; vertexOffset,
   tearDist, pointAt scale the motion by 1 − hold; no hold = unchanged). Tear `onReset` / `onChange` clear the stitches.
-  Repair tab (after Tear; 10 tabs at 14 px): status, stitch list, warnings, Debug: 3 stitches, Debug spacing 4/6/8 mm, Tie,
+  Repair tab (after Tear; 8 tabs since Drill / Tour went): status, stitch list, warnings, Debug: 3 stitches, Debug spacing 4/6/8 mm, Tie,
   Remove last stitch, Reset tear. Repairable: long, bucket (only reduced), radial.
 
 ## Tests (run from repo root)
 - Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside|outside|pull|finetune>.test.mjs` (tear, repair, skin, danger, inside, outside need tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4|vr5|vpull|vtune>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4|vr5|vpull|vtune|vgrab>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

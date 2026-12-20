@@ -1,4 +1,5 @@
 // Kn33-box headset panel: 8 pages (Rod, Box, Scope, Position, Knee, Probe, Drill, Tour) on one canvas panel (js/panel.js).
+// knee-tears (owner request 20 Dec 2026): the Drill and Tour pages are removed from the panel (js/tri.js, js/tour.js stay, unused).
 // knee-tears step 2A: + a Tear page (js/tear.js): tear type, meniscus, location, No tear, Reset tear.
 // knee-tears step 2B: a third row of tear types on the Tear page (Flap, Horizontal, Complex); the rows below moved down.
 // knee-tears PM horn: Position page has 5 position buttons and a row for the PM horn position (flexion, turn-out, pie-crust).
@@ -25,8 +26,6 @@ import { postClock } from './scope.js';
 import { POSE_IDS, POSE_SHORT, PM } from './posefit.js';
 import { HIT_STEPS } from './boxmode.js';
 import { probeSummary } from './probe.js';
-import { DRILL, REACH_STEPS } from './tri.js';
-import { STOPS } from './tour.js';
 import { handWords } from './hands.js';
 import { KS, SIZES, sizeWord } from './kneescale.js';
 import { TEAR_NAME, MEN_NAME, LOCS, LOC_NAME } from './tear.js';
@@ -43,19 +42,19 @@ const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ..
 const B = (x, y, w, h, label, onPress, o = {}) => ({ type: 'button', x, y, w, h, label, onPress, size: 22, ...o });
 
 /** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorHere(), monitorText(),
- *  applyScope(), probeCal, shaft, tri, tour, parts, tear, repair, skin } */
+ *  applyScope(), probeCal, shaft, parts, tear, repair, skin } */
 const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];   // next value of a button's list
 export function createMenu(a) {
   const { S, calib, box } = a;
   let tab = 'box';
   // knee-tears step 2A: 9 tabs (+ Tear); repair R1: 10 tabs (+ Repair)
-  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['repair', 'Repair'], ['probe', 'Probe'],
-    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id || (id === 'repair' && (tab === 'needle' || tab === 'oi')) || (tab === 'tune' && id === (a.ft.which === 'scope' ? 'rod' : 'probe')), size: 14 }));
+  const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['repair', 'Repair'], ['probe', 'Probe']]
+    .map(([id, name], i) => B(20 + i * 70, 16, 68, 52, name, () => setTab(id), { active: () => tab === id || (id === 'repair' && (tab === 'needle' || tab === 'oi')) || (tab === 'tune' && id === (a.ft.which === 'scope' ? 'rod' : 'probe')), size: 16 }));   // knee-tears (owner request 20 Dec 2026): Drill and Tour tabs removed, 8 tabs
   // v4.1 Exit MR on every page: press twice within 3 s (a stray press must not end the session)
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
   const common = () => [
-    T(20, 884, 330, 40, 'X = panel here · hold B / Y = leave', { size: 18, color: '#8fb0b8' }),
+    T(20, 880, 330, 44, 'X = panel here · grip with the laser on the panel or monitor = move it · hold B / Y = leave', { size: 15, wrap: true, lineHeight: 19, color: '#8fb0b8' }),   // knee-tears: grip moves
     B(360, 878, 220, 50, () => (exitSure() ? 'Press again to exit' : 'Exit MR'), () => { if (exitSure()) { exitT = 0; a.exitMR(); } else exitT = performance.now(); },
       { size: 20, active: exitSure }),
     T(20, 936, 560, 70, () => a.debugLines().join('\n'), { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
@@ -145,7 +144,7 @@ export function createMenu(a) {
   const onOff = x => (x ? 'ON' : 'off');
   const scopePage = [
     T(20, 84, 560, 40, 'Scope + contact stop', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 126, 560, 56, 'Right thumbstick left / right = turn the light post. Left grip with the laser on the monitor = move it.', { size: 20, wrap: true, color: '#8fb0b8' }),
+    T(20, 126, 560, 56, 'Right stick left / right = light post. Grip with the laser on the monitor or panel = move it.', { size: 20, wrap: true, color: '#8fb0b8' }),
     B(20, 186, 180, 52, () => `Scope view: ${onOff(sc().on)}`, set(() => { sc().on = !sc().on; }), { size: 19 }),
     B(210, 186, 180, 52, () => `Lens ${sc().lensDeg}°`, set(() => { sc().lensDeg = next([30, 70, 0], sc().lensDeg); })),
     B(400, 186, 180, 52, () => `Look: ${sc().look === 'simple' ? 'simple' : 'real'}`, () => { sc().look = sc().look === 'simple' ? 'real' : 'simple'; S.changed(); }),   // v4.6
@@ -360,43 +359,6 @@ export function createMenu(a) {
     T(20, 786, 560, 84, 'Front windows fit the knee at 90°; side windows at 90° and Valgus (25°) only (extension: the joint lies at the front wall; figure-of-4: on its side). Danger structures APPROXIMATE (+ infrapatellar branch of the saphenous nerve). Buzz = needle tip in the meniscus.',
       { size: 15, wrap: true, color: '#8fb0b8', lineHeight: 19 }),
   ];
-  // ---- Drill: triangulation, 5 targets (see it, bring the probe tip in, touch it) ----
-  const tr = a.tri, ts = () => S.settings.tri, tl = () => tr.liveText();
-  const drillPage = [
-    T(20, 84, 560, 40, 'Triangulation drill', { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 126, 560, 60, () => `5 targets at 90° (yellow ball in the picture). Each: find it with the scope, bring the probe tip into view, touch it within ${ts().reachMM} mm. Right trigger = start, A = skip.`,
-      { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 23 }),
-    T(20, 190, 560, 32, () => tl().text, { size: 21, weight: 700, color: () => tl().color }),
-    T(20, 226, 560, 110, () => tr.sessionLines().join('\n'), { size: 18, wrap: true, lineHeight: 24 }),
-    ...DRILL.map((d, i) => B(20, 340 + i * 40, 560, 36, () => tr.row(i).text, () => {}, { align: 'left', size: 19, right: () => tr.row(i).right, rightColor: () => tr.row(i).color, active: () => tr.row(i).now })),
-    T(20, 546, 560, 56, () => tr.resultText(), { size: 18, wrap: true, color: COLORS.good, lineHeight: 24 }),
-    B(20, 608, 180, 56, () => (tr.drill.state === 'run' ? 'Restart drill' : 'Start drill'), () => tr.start(), { disabled: () => !!tr.notReady() }),
-    B(210, 608, 180, 56, 'Skip (A)', () => tr.skip(), { disabled: () => tr.drill.state !== 'run' }),
-    B(400, 608, 180, 56, 'Stop drill', () => tr.stop(), { disabled: () => tr.drill.state !== 'run' }),
-    B(20, 672, 180, 52, () => `Monitor hint: ${onOff(ts().hint)}`, () => { ts().hint = !ts().hint; S.changed(); }, { size: 19 }),
-    B(210, 672, 180, 52, () => `Reach ${ts().reachMM} mm`, () => { ts().reachMM = next(REACH_STEPS, ts().reachMM); S.changed(); }),
-    B(400, 672, 180, 52, () => `Target ball: ${onOff(ts().marker)}`, () => { ts().marker = !ts().marker; S.changed(); }, { size: 19 }),
-    B(20, 732, 180, 52, 'Reset counts', () => tr.reset()),
-    T(20, 792, 560, 80, 'In view = probe tip inside the round picture, 1–60 mm from the lens, not behind bone / meniscus / tissue. Loss = out of view > 0.5 s.',
-      { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
-  ];
-  // ---- Tour: 9 stops, hold each in the picture centre ----
-  const tour = a.tour, to = () => S.settings.tour, tv = () => tour.view();
-  const tourPage = [
-    T(20, 84, 560, 40, `Diagnostic tour (${STOPS.length} stops)`, { size: 30, weight: 700, color: '#ffffff' }),
-    T(20, 126, 560, 76, () => `Hold each stop in the CENTRE of the picture for ${to().holdS} s, ${to().minMM}–${to().maxMM} mm away. Change the knee position as the hint says. Right trigger = start, A = skip a stop.`,
-      { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 23 }),
-    T(20, 204, 560, 32, () => tv().live, { size: 21, weight: 700, color: () => tv().liveColor }),
-    T(20, 238, 560, 28, () => tv().stats, { size: 19, color: '#7fd0ef' }),
-    T(20, 268, 560, 28, () => (tour.state === 'run' ? STOPS[tour.i].hint : ''), { size: 18, color: '#ffe08a' }),
-    ...STOPS.map((st, k) => B(20, 300 + k * 38, 560, 34, () => tour.row(k).text, () => {}, { align: 'left', size: 19, right: () => tour.row(k).right, rightColor: () => tour.row(k).color, active: () => tour.row(k).now })),
-    T(20, 646, 560, 76, () => tv().result, { size: 18, wrap: true, color: COLORS.good, lineHeight: 24 }),
-    B(20, 728, 180, 56, () => (tour.state === 'run' ? 'Restart' : 'Start'), () => tour.start(), { disabled: () => !tour.ready(), active: () => tour.state === 'run' }),
-    B(210, 728, 180, 56, 'Skip stop (A)', () => tour.skip(), { disabled: () => tour.state !== 'run' }),
-    B(400, 728, 180, 56, 'Stop tour', () => tour.stop(), { disabled: () => tour.state !== 'run' }),
-    B(20, 792, 275, 52, () => `Target marker: ${onOff(to().marker)}`, () => { to().marker = !to().marker; S.changed(); }),
-    B(305, 792, 275, 52, () => `Hold ${to().holdS} s · centre ±${to().coneDeg}°`, () => { to().holdS = to().holdS === 1 ? 2 : 1; S.changed(); }, { size: 20 }),
-  ];
   // ---- Fine-tune (knee-tears, owner request 20 Dec 2026; js/finetune.js) ----
   const ft = a.ft;
   let tuneBack = 'rod';
@@ -432,8 +394,7 @@ export function createMenu(a) {
       'A new tip calibration clears the shift, a new direction calibration clears the turn.', { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
   ];
   const pages = { rod: [...tabs(), ...rod, ...common()], box: [...tabs(), ...boxPage, ...common()], scope: [...tabs(), ...scopePage, ...common()],
-    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], needle: [...tabs(), ...needlePage, ...common()], oi: [...tabs(), ...oiPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
-    drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()], tune: [...tabs(), ...tunePage, ...common()] };
+    pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], needle: [...tabs(), ...needlePage, ...common()], oi: [...tabs(), ...oiPage, ...common()], probe: [...tabs(), ...probePage, ...common()], tune: [...tabs(), ...tunePage, ...common()] };
   // texts are written for the normal setup (scope RIGHT, probe LEFT); the panel swaps the words when the hands are swapped
   const panel = new Panel({ width: W / PX_PER_M, height: H / PX_PER_M, pxPerM: PX_PER_M, items: pages[tab], words: handWords(S.settings) });
   function setTab(name) { tab = name; panel.setItems(pages[name]); }

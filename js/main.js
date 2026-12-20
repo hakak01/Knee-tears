@@ -7,12 +7,13 @@
 // horizontal cleavage (the probe lifts the upper leaf) and complex / degenerative tears (same system). Kn33-box history below.
 // Kn33-box: knee arthroscopy box trainer (Meta Quest 3, WebXR passthrough). Phase 1: true knee (oks003) + headset
 // skeleton + rod calibration + box calibration + fulcrum lock; the knee sits in the box, portals on AL / AM.
-// Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (left grip grabs it),
+// Phase 2: scope view (30° lens at the rod tip, light post = right stick) on a virtual OR monitor (knee-tears: either grip grabs it, or the panel),
 // contact stop (the drawn rod stops on bone / cartilage / menisci: buzz, red edge, cartilage hits), 4 knee positions
 // (left stick press: 90°, extension, valgus, figure-of-4, knee-tears: PM horn; femur + patella move, tibia + menisci stay).
 // Phase 3: soft tissue around this knee (synovium + pouch + fat pad, medial plica, ligamentum mucosum, fronds: bends away
 // from the scope and with the knee positions), probe hook on the LEFT controller (calibration: left trigger on the Probe
-// page; shaft by 2 touches with the scope tip), triangulation drill (5 targets) and a timed 9-stop diagnostic tour.
+// page; shaft by 2 touches with the scope tip), triangulation drill (5 targets) and a timed 9-stop diagnostic tour
+// (knee-tears, owner request 20 Dec 2026: drill + tour taken off the panel and not run).
 // v4.0: AL portal exactly on its hole; leg holder (0° = flat on its back, patella up; figure-of-4 medial side up); scope and
 // probe can swap controllers (Probe page, js/hands.js); probe-hand stick left / right turns the probe hook.
 // Borrowed, tested parts from Kn33-arthos (see CREDITS.md): xr, panel, settings, track, calibration, boxmode, boxmath, sdf,
@@ -262,20 +263,18 @@ const menu = createMenu({ S, calib, box, knee, tipText, ft, exitMR: () => xr.exi
 menu.panel.mesh.visible = false;
 scene.add(menu.panel.mesh);
 xr.onXButton = () => placeInFront(menu.panel.mesh, 0.55, 0.28, 0.12);
-// right trigger / A act on the page shown: Rod (calibration), Box, Probe (shaft touches), Drill (start / skip), Tour (start / skip)
+// right trigger / A act on the page shown: Rod (calibration), Box, Probe (shaft touches) (knee-tears: no Drill / Tour pages)
 xr.onRightTrigger = () => {
   const tab = menu.tab();
   if (tab === 'rod') calib.trigger(); else if (tab === 'box') box.trigger();
   else if (tab === 'oi') oiwin.trigger();        // knee-tears repair R5: window corner touches
   else if (tab === 'probe') { if (shaft.active()) shaft.trigger(); }
-  else if (tab === 'drill') tri.start(); else if (tab === 'tour') tour.trigger();
 };
 xr.onAButton = () => {
   const tab = menu.tab();
   if (tab === 'rod') calib.next(); else if (tab === 'box') box.aButton();
   else if (tab === 'oi') oiwin.cancel();         // knee-tears repair R5
   else if (tab === 'probe') { if (shaft.active()) shaft.cancel(); else probeCal.next(); }
-  else if (tab === 'drill') tri.skip(); else if (tab === 'tour') tour.skip();
 };
 xr.onLeftTrigger = () => { if (menu.tab() === 'probe' && !shaft.active()) probeCal.trigger(); };   // probe calibration steps
 xr.onLeftStick = () => { if (!tuneOn()) kneePose.next(); };   // next knee position (knee-tears: no buzz; fine-tune page: next arrow / ring)
@@ -283,16 +282,20 @@ xr.onYButton = () => { if (!tuneOn()) io.cycleRod(); };   // knee-tears repair R
 // knee-tears pull-out: either grip with its laser on the knee handle takes the knee (left: not while the probe is in a hole or
 // an inside-out needle is out: there the grip is the probe grip / the needle pull-back)
 xr.getTargets = () => pull.targets();
+xr.getGrabbables = () => (scope.monitor.visible ? scope.grabMeshes : []);   // knee-tears: laser shows on the monitor (grip = move it)
+// knee-tears (owner request 20 Dec 2026): either grip with its laser on the panel or the monitor moves it (see grabScreen)
 xr.onSqueeze = (hand, down, s) => {
-  if (down && hand === 'left' && (box.cur.probe.id || io.n.locked)) return false;
-  if (down && grab && grab.s === s) return false;
+  if (!down && grab && grab.s === s) { endGrab(); return true; }
+  if (down && grab) return false;                 // one thing held at a time
   if (down && tuneOn()) return false;             // knee-tears fine-tune: a grip = coarse steps
+  if (down && grabScreen(hand, s)) return true;
+  if (down && hand === 'left' && (box.cur.probe.id || io.n.locked)) return false;
   return pull.squeeze(hand, down, s);
 };
 
 // ---------- the OR monitor: saved in the box frame (comes back with the box), else in the room ----------
 const monitor = scope.monitor;
-let grab = null;   // left controller holding the monitor: { s, off: monitor position in the controller frame }
+let grab = null;   // a controller holding the monitor or the menu panel: { s, obj, off: its position in the controller frame }
 const boxMatrix = () => { const f = box.frame; return f && new THREE.Matrix4().makeBasis(new THREE.Vector3(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z)).setPosition(...f.origin); };
 function saveMonitor() {
   const m = S.settings.scope.monitor, B = boxMatrix();
@@ -317,25 +320,37 @@ function loadMonitor() {
 function monitorHere() { placeInFront(monitor, 1.0, -0.25, 0); saveMonitor(); }
 function monitorText() {
   const m = S.settings.scope.monitor;
-  if (!m.has) return 'Monitor: not saved (it shows in front of you). Left grip on it = move it.';
-  return m.rel === 'room' ? 'Monitor: saved in the room. Left grip on it = move it.' : 'Monitor: saved next to the box (comes back with it). Left grip = move.';
+  if (!m.has) return 'Monitor: not saved (shows in front of you). Grip on it = move.';
+  return m.rel === 'room' ? 'Monitor: saved in the room. Grip on it = move.' : 'Monitor: saved next to the box. Grip on it = move.';
 }
-// left grip button with the left laser on the monitor: grab it; let go: save
-xr.onLeftSqueeze = (down, s) => {
-  if (!down) { if (grab) { grab = null; saveMonitor(); } return; }
-  if (tuneOn()) return;                          // knee-tears fine-tune: a grip = coarse steps, not a monitor grab
-  if (!monitor.visible || box.cur.probe.id || io.n.locked || oi.on) return;   // probe in a hole: a squeeze is the probe grip, not a grab (R4: needle out = pull back)
+// knee-tears (owner request 20 Dec 2026): EITHER grip with that hand's laser on the menu panel or the OR monitor grabs it (the
+// nearer one if the laser crosses both); it follows the controller, upright, facing me; let go: the monitor is saved (the
+// panel is not: X still brings it in front). The knee handle (pull-out) wins when the laser hits it first. Not with the
+// left hand while its grip is a tool grip: probe in a hole, inside-out needle out, outside-in needle / grasper.
+function grabScreen(hand, s) {
+  if (hand === 'left' && (box.cur.probe.id || io.n.locked || oi.on)) return false;
+  if (s.aim || pull.holding) return false;        // laser on the pull-out handle / knee held: that grip is the pull-out's (zoom)
   xr.raycaster.setFromXRController(s.ctrl);
-  if (!xr.raycaster.intersectObjects(scope.grabMeshes, false).length) return;
+  const hits = [];
+  if (menu.panel.mesh.visible) { const h = xr.raycaster.intersectObject(menu.panel.mesh, false)[0]; if (h) hits.push({ d: h.distance, obj: menu.panel.mesh }); }
+  if (monitor.visible) { const h = xr.raycaster.intersectObjects(scope.grabMeshes, false)[0]; if (h) hits.push({ d: h.distance, obj: monitor }); }
+  if (!hits.length) return false;
+  hits.sort((x, y) => x.d - y.d);
   s.ctrl.updateMatrixWorld();
-  grab = { s, off: s.ctrl.worldToLocal(monitor.position.clone()) };   // knee-tears: no buzz
-};
-/** While held: the monitor moves with the left controller, stays upright and faces me. */
-function dragMonitor() {
-  if (!grab.s.source) { grab = null; saveMonitor(); return; }
+  const obj = hits[0].obj;
+  grab = { s, obj, off: s.ctrl.worldToLocal(obj.position.clone()) };   // knee-tears: no buzz
+  return true;
+}
+function endGrab() {
+  const g = grab; grab = null;
+  if (g && g.obj === monitor) saveMonitor();
+}
+/** While held: the monitor / panel moves with the controller, stays upright and faces me. */
+function dragGrab() {
+  if (!grab.s.source || !grab.obj.visible) { endGrab(); return; }
   const p = grab.s.ctrl.localToWorld(grab.off.clone()), head = camera.getWorldPosition(new THREE.Vector3());
-  monitor.position.copy(p);
-  monitor.lookAt(head.x, p.y, head.z);
+  grab.obj.position.copy(p);
+  grab.obj.lookAt(head.x, p.y, head.z);
 }
 /** Warnings and live numbers for the monitor corners. */
 function updateScopeInfo() {
@@ -511,7 +526,7 @@ renderer.setAnimationLoop(time => {
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     // knee-tears repair R4: the IO needle (left trigger = advance, grip = pull back; not on the Probe page: calibration)
-    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab()), grip: xr.leftGripHeld && !pull.heldBy('left') && menu.tab() !== 'tune', place: knee.place ? knee.group.matrix : null });
+    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab()), grip: xr.leftGripHeld && !pull.heldBy('left') && !(grab && grab.s.hand === 'left') && menu.tab() !== 'tune', place: knee.place ? knee.group.matrix : null });
     if (io.buzz && S.settings.contact.buzz) xr.pulse('left', io.buzz[0], io.buzz[1]);   // needle tip in the meniscus, moving
     // knee-tears repair R5: outside-in (OI needle in a window / grasper in a portal; left trigger = grasper jaws)
     oiwin.update(t); oiwin.draw(menu.tab() === 'oi' || leftRod() === 'oi');
@@ -524,14 +539,13 @@ renderer.setAnimationLoop(time => {
       placeInFront(menu.panel.mesh, 0.55, 0.28, 0.12);
       if (!loadMonitor()) placeInFront(monitor, 1.0, -0.25, 0);
     }
-    if (grab) dragMonitor();
-    else if (placeFrames === 0 && S.settings.scope.monitor.rel === 'box' && S.settings.scope.monitor.has) loadMonitor();   // follows the box
+    if (grab) dragGrab();
+    if ((!grab || grab.obj !== monitor) && placeFrames === 0 && S.settings.scope.monitor.rel === 'box' && S.settings.scope.monitor.has) loadMonitor();   // follows the box
     scope.render(dt);                            // the arthroscope picture, before the headset view
     danger.renderAssist(renderer, scene, repair, monitor.visible);   // repair R3: the assistant view (every 2nd frame)
     contact.update(dt);                          // probe tip / hook / shaft and scope sheath on cartilage = scuff
     parts.showSoft();                            // soft tissue on / off (Knee page)
-    tri.update(); tour.update(dt);               // drill + tour (after the scope picture of this frame)
-    scope.tourLines = tour.state === 'run' ? tour.monitorLines() : [...tri.monitorLines(), ...tour.monitorLines(), ...io.monitorLines(), ...oi.monitorLines()];
+    scope.tourLines = [...io.monitorLines(), ...oi.monitorLines()];   // knee-tears: drill + tour removed (owner request 20 Dec 2026)
     if (debug.tick(dt)) {
       scope.setFps(debug.fps);                   // knee-tears: frame rate on the monitor (target: steady 72)
       debug.set('rod', rodMount.visible ? `Rod tip ${mm(rod.tipWorld(tmp))} · ${rodTrack.stateText()}` : `Rod: ${rodTrack.stateText()}`);
