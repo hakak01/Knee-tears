@@ -334,6 +334,9 @@
 - Tests: new tests/vgrab.test.cjs (no Drill / Tour tabs; right grip moves the monitor, saved; left grip moves the panel;
   not on the Fine-tune page; not with the OI needle in the left hand). tests/phase3.test.cjs: tour test removed, the drill
   test kept only as a probe-in-the-joint check at the same 5 spots.
+- Fix (v0.9.1, owner: "unable to move the screen or menu"): the pull-out knee handle won the laser even when it was BEHIND
+  the monitor, so the grip went to the handle. Now the nearer one wins. vgrab test 2b checks both ways. Version shown on the
+  web page is now v0.9.1 (to check the Quest has the new code).
 
 ## Next
 - Owner: on the Quest, point at the monitor or the panel and hold the grip to move it (either hand). Tell me if it is easy.
