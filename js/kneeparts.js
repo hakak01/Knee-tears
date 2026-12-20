@@ -22,6 +22,7 @@ import { scopeLook, wetMaterial, mainAxis, applyLook, vesselTexture } from './op
 import { SCOPE_LAYER } from './scope.js';
 import { vertexNormals, pickNormals } from './posefit.js';
 import { Soft, SOFT_KEYS } from './soft.js';
+import { FEMUR_SIDE } from './pullmath.js';
 import { boneWeights, followTables, followPt, restPt, followArray, neighbours, smoothWeights, pieceWeights, lineWeightsW } from './softfollow.js';
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;   // js/tri.js: rays against the soft tissue (BVH)
@@ -76,7 +77,7 @@ export class KneeParts {
   /** Soft tissue on / off (settings.soft.on, settings.parts.show[key]). */
   showSoft() {
     const show = settings.parts.show || {};
-    this.soft.group.visible = !!settings.soft.on;
+    this.soft.group.visible = !!settings.soft.on && !this.away;   // knee-tears pull-out: no joint lining while the tibia part is out
     for (const [k, m] of Object.entries(this.soft.meshes)) m.visible = show[k] !== false;
   }
 
@@ -174,6 +175,13 @@ export class KneeParts {
   /** knee-tears step 2A: the menisci WITH the tear shown now (js/tear.js: the vacated place is free, the moved torn part is
    *  solid), for what the probe touches and where it stops (js/contact.js, js/boxmode.js via main.js). menDist stays the
    *  intact menisci for the knee positions and the scope lens. */
+  /** knee-tears pull-out: the tibia part is out of the box (the femur side stays in it): js/knee.js away. */
+  get away() { return !!this.knee.away; }
+  /** ...draw the femur side at D (Matrix4, knee frame) in the room knee and the scope copy, or together again (null). */
+  setAway(D) {
+    this.knee.setAway(D);
+    for (const k of FEMUR_SIDE) { const m = this.copies[k], src = this.knee.parts[k]; if (m && src) { m.matrix.copy(src.matrix); m.matrixWorldNeedsUpdate = true; } }
+  }
   menTouch(x, y, z) { return this.tear && this.tear.active ? this.tear.dist(x, y, z) : this.knee.menField(x, y, z); }
 
   /** Distance (m) from knee-frame point p to the nearest cartilage surface (the femoral / patellar ones as posed). */
@@ -181,6 +189,7 @@ export class KneeParts {
     let best = Infinity;
     for (const [key, bvh] of Object.entries(this.bvh)) {
       v.fromArray(p);
+      if (this.away && (key === 'femoral_cartilage' || key === 'patellar_cartilage')) continue;   // knee-tears pull-out: in the box
       if (key === 'femoral_cartilage') v.applyMatrix4(this.knee.femInv);
       else if (key === 'patellar_cartilage') v.applyMatrix4(this.knee.patInv);
       const h = bvh.closestPointToPoint(v, hit, 0, best);
@@ -274,6 +283,7 @@ export class KneeParts {
   /** Signed distance (m) to the moved bones: tibia, femur (femInv), patella (patInv). */
   boneDist(x, y, z) {
     const B = this.knee.sdf.fields, f = this.knee.femInv.elements, m = this.knee.patInv.elements;
+    if (this.away) return B.tibia.dist(x, y, z);   // knee-tears pull-out: the femur and patella stay in the box
     return Math.min(B.tibia.dist(x, y, z),
       B.femur.dist(f[0] * x + f[4] * y + f[8] * z + f[12], f[1] * x + f[5] * y + f[9] * z + f[13], f[2] * x + f[6] * y + f[10] * z + f[14]),
       B.patella.dist(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]));

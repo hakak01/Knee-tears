@@ -16,6 +16,8 @@
 // knee-tears repair R5: with the left rod = OI needle (settings.repair.rod 'oi') the probe looks at the foam WINDOWS instead of
 // the holes (ctx.oiWindows(): room rectangles, js/oiwindow.js): where the rod crosses a window is its hole ('oi', this.oiHole,
 // fixed until it leaves: the foam holds it); bone + cartilage stop the drawn needle (as the scope), the menisci do not.
+// knee-tears pull-out (js/pull.js): while the knee is out of the box (ctx.freeStop() true) an instrument in NO hole still stops
+// on it: its own handle point is the "hole" (cur.free = { p, d, depth }), so the drawn tip slides back along its rod as in a hole.
 import * as THREE from 'three';
 import * as S from './settings.js';
 import { kneePlacement, boxFrame, distText, HoleLock, Sampler, LineSampler, linePivot, swingGrade, depthText, dist, HOLE_IDS, HOLE_NAMES, IN_RADIUS_M,
@@ -402,8 +404,8 @@ export class BoxMode {
 
   _fulcrum(name, mount, role, other) {
     const cur = this.cur[name], lock = this.lock[name], was = cur.id;
-    cur.id = null; cur.f = null; cur.L = 0; cur.stop = null; cur.back = 0;
-    if (!mount.visible || this.c.frozen(role)) { lock.reset(); this.stopD[name] = null; return; }
+    cur.id = null; cur.f = null; cur.L = 0; cur.stop = null; cur.back = 0; cur.free = null;
+    if (!mount.visible || this.c.frozen(role)) { lock.reset(); this.stopD[name] = null; cur.wasFree = false; return; }
     const g = this._geo(name);
     mount.updateMatrixWorld(true);
     const Hw = g.H.clone().applyMatrix4(mount.matrixWorld);
@@ -419,7 +421,14 @@ export class BoxMode {
     if (name === 'probe' && !r.id) this.oiHole = null;
     cur.L = g.L;
     // knee-tears: no buzz when an instrument locks into / leaves a box hole
-    if (!r.id) return;
+    if (!r.id) {   // knee-tears pull-out: knee out of the box: the rod stops on it from its handle (no hole)
+      const free = !!(this.c.freeStop && this.c.freeStop());
+      if (free !== !!cur.wasFree) this.stopD[name] = null;          // the free stop starts again
+      cur.wasFree = free;
+      if (free) cur.free = { p: Hw.toArray(), d: dw.toArray(), depth: g.L };
+      return;
+    }
+    cur.wasFree = false;
     // turn the mount about H (shortest turn: roll about the rod stays as the hand has it) so the rod points at the hole
     this._q.setFromUnitVectors(dw, this._v.fromArray(r.f.d));
     mount.quaternion.premultiply(this._q);
@@ -479,8 +488,9 @@ export class BoxMode {
     const k = s.on && this.frame && this.c.kneeSDF ? this.c.kneeSDF() : null;
     for (const [name, mount, role] of [['scope', this.c.rodMount, 'right'], ['probe', this.c.probeMount, 'left']]) {
       const cur = this.cur[name], tr = this.push[name];
-      const st = k && cur.id ? this._stop(name, mount, cur, k, s) : null;
-      if (!st) { this.stopD[name] = null; if (name === 'probe') { this.menEng = null; if (!cur.id) this.probeIn = false; } }
+      const h = cur.id ? cur.f : cur.free;                          // knee-tears pull-out: or free (knee out of the box)
+      const st = k && h ? this._stop(name, mount, cur, k, s, h) : null;
+      if (!st) { this.stopD[name] = null; if (name === 'probe') { this.menEng = null; if (!h) this.probeIn = false; } }
       cur.stop = st;
       for (const e of tr.update(st, hitM)) this._event(e, name, role);
       const b = s.buzz && name === 'probe' && tr.tissue === 'meniscus' && (!this.c.probeBuzz || this.c.probeBuzz()) ? tr.buzz(hitM) : 0;   // knee-tears repair R4: not the IO cannula   // knee-tears: probe on meniscus only
@@ -490,9 +500,9 @@ export class BoxMode {
   }
 
   /** One instrument in its hole: drawn depth = the hand's depth, or less where its tip meets the knee. Moves the mount. */
-  _stop(name, mount, cur, k, s) {
-    const M = k.toScan, V = this._v, h = cur.f;
-    const holePt = cur.id === 'oi' ? this.oiHole.p : this.frame.holes[cur.id].p;   // repair R5: the window crossing
+  _stop(name, mount, cur, k, s, h = cur.f) {
+    const M = k.toScan, V = this._v;
+    const holePt = cur.id === 'oi' ? this.oiHole.p : cur.id ? this.frame.holes[cur.id].p : h.p;   // repair R5: the window crossing; pull-out: the handle
     const hole = V.fromArray(holePt).applyMatrix4(M).toArray(), d = this._w.fromArray(h.d).transformDirection(M).toArray();
     let pts, r, eng = null;
     if (name === 'probe' && cur.id === 'oi') {   // knee-tears repair R5: the OI needle: bone + cartilage stop it, it passes the menisci

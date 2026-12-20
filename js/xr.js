@@ -4,6 +4,8 @@
 // Quest controller buttons: [0] trigger, [1] grip, [3] stick press, [4] A/X, [5] B/Y; axes[2], axes[3] = thumbstick.
 // Right trigger and A drive the rod calibration; the right thumbstick X turns the light post (rightStickX).
 // Left grip button (squeeze) grabs the OR monitor.
+// knee-tears pull-out: either grip with its laser on the knee handle (js/pull.js) takes the knee: onSqueeze(hand, down, s) is
+// asked first (true = taken, the monitor grab does not see it); getTargets() = extra meshes the laser shows on (s.aim = hit).
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 
@@ -50,6 +52,8 @@ export class XRSystem {
     this.leftGripHeld = false;    // left grip button held
     this.onYButton = null;        // short Y press
     this.yDownT = 0;
+    this.onSqueeze = null;        // knee-tears pull-out: (hand, down, state) => true if it took the squeeze
+    this.getTargets = null;       // knee-tears pull-out: () => meshes the laser also points at (the knee handle)
 
     const cmf = new XRControllerModelFactory();
     const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -64,7 +68,7 @@ export class XRSystem {
       ctrl.add(ray);
       const model = cmf.createControllerModel(grip);
       grip.add(model);
-      const s = { i, ctrl, grip, ray, model, dot: dot.clone(), source: null, hand: '', panel: null, hit: null };
+      const s = { i, ctrl, grip, ray, model, dot: dot.clone(), source: null, hand: '', panel: null, hit: null, aim: null, squeezeTaken: false };
       s.dot.visible = false;
       scene.add(ctrl, grip, s.dot);
       ctrl.addEventListener('connected', e => {
@@ -80,8 +84,14 @@ export class XRSystem {
       });
       ctrl.addEventListener('selectstart', () => { if (s.hit) s.hit.panel.pointerDown(i, s.hit.uv); });
       ctrl.addEventListener('selectend', () => { if (s.panel) s.panel.pointerUp(i); });
-      ctrl.addEventListener('squeezestart', () => { if (s.hand === 'left' && this.onLeftSqueeze) this.onLeftSqueeze(true, s); });
-      ctrl.addEventListener('squeezeend', () => { if (s.hand === 'left' && this.onLeftSqueeze) this.onLeftSqueeze(false, s); });
+      ctrl.addEventListener('squeezestart', () => {
+        if (this.onSqueeze && (s.hand === 'left' || s.hand === 'right') && this.onSqueeze(s.hand, true, s)) { s.squeezeTaken = true; return; }   // pull-out
+        if (s.hand === 'left' && this.onLeftSqueeze) this.onLeftSqueeze(true, s);
+      });
+      ctrl.addEventListener('squeezeend', () => {
+        if (s.squeezeTaken) { s.squeezeTaken = false; if (this.onSqueeze) this.onSqueeze(s.hand, false, s); return; }
+        if (s.hand === 'left' && this.onLeftSqueeze) this.onLeftSqueeze(false, s);
+      });
       return s;
     });
   }
@@ -144,6 +154,7 @@ export class XRSystem {
   update() {
     const panels = this.getPanels().filter(p => p.mesh.visible);
     const meshes = panels.map(p => p.mesh);
+    const targets = this.getTargets ? this.getTargets() : [];   // knee-tears pull-out
     let holdExit = false;
     this.rightStickX = 0;
     for (const s of this.controllers) {
@@ -157,7 +168,9 @@ export class XRSystem {
       }
       // laser -> panel
       this.raycaster.setFromXRController(s.ctrl);
-      const h = this.raycaster.intersectObjects(meshes, false)[0];
+      let h = this.raycaster.intersectObjects(meshes, false)[0];
+      const tg = targets.length ? this.raycaster.intersectObjects(targets, false)[0] || null : null;   // knee-tears pull-out
+      if (h && tg && tg.distance < h.distance) { h = null; }          // the knee handle is in front of the panel: the handle
       if (h) {
         const panel = h.object.userData.panel;
         if (s.panel && s.panel !== panel) s.panel.pointerLeave(s.i);
@@ -171,8 +184,12 @@ export class XRSystem {
         if (s.panel) this.leave(s);
         s.ray.scale.z = 1.5;
       }
-      // the right hand holds the rod: show its laser only while it points at a panel
-      s.ray.visible = (s.hand === 'left' && this.leftLaserAlways) || !!h;
+      // knee-tears pull-out: no panel hit -> the knee handle (laser + dot shown on it)
+      s.aim = !h ? tg : null;
+      if (s.aim) { s.ray.scale.z = s.aim.distance; s.dot.visible = true; s.dot.position.copy(s.aim.point); }
+      else if (!h) s.dot.visible = false;
+      // the right hand holds the rod: show its laser only while it points at a panel (pull-out: or at the knee handle)
+      s.ray.visible = (s.hand === 'left' && this.leftLaserAlways) || !!h || !!s.aim;
       if (s.hand === 'left') {   // probe hand trigger (not while its laser is on a panel)
         const t = !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
         if (t && !this.lPrev && !h && this.onLeftTrigger) this.onLeftTrigger();

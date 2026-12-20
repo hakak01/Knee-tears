@@ -15,8 +15,8 @@ export function det3(R) {
 
 /** Room point -> knee frame (R is orthogonal, so its inverse is its transpose, mirror or not). */
 export function toKnee(place, p) {
-  const R = place.R, v = sub(p, place.t);
-  return [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
+  const R = place.R, v = sub(p, place.t), k = place.s ? 1 / (place.s * place.s) : 1;   // knee-tears pull-out: R may hold a zoom s
+  return [(R[0] * v[0] + R[3] * v[1] + R[6] * v[2]) * k, (R[1] * v[0] + R[4] * v[1] + R[7] * v[2]) * k, (R[2] * v[0] + R[5] * v[1] + R[8] * v[2]) * k];
 }
 
 // ---------- phase 2: ligaments / tendon between a bone that stays and one that moves (knee positions) ----------

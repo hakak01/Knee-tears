@@ -222,6 +222,7 @@ export class Scope {
    *  (parts.femInv); otherwise the joint SDF's 'bones' field exactly as before (its box also marks "outside the joint"). */
   hardDist = (x, y, z) => {
     const P = this.parts, F = P.sdf.fields, B = P.posed ? P.boneFields() : null, m = P.patInv.elements;
+    if (P.away) return F.tibia.dist(x, y, z);   // knee-tears pull-out: only the tibia part is here (femur + patella in the box)
     let d;
     if (B) {
       const f = P.femInv.elements;

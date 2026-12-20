@@ -211,7 +211,7 @@ export class Skin {
    *  inside should not be drawn (skin shown and opaque). */
   apply(knee) {
     this.setLook();
-    const st = settings.skin, on = !!this.mesh && !!knee.place && st.look !== 'hidden';
+    const st = settings.skin, on = !!this.mesh && !!knee.place && st.look !== 'hidden' && !knee.away;   // knee-tears pull-out: hidden while the tibia part is out
     this.group.visible = on;
     if (on) { this.group.matrix.copy(knee.group.matrix); this.group.matrixWorldNeedsUpdate = true; }
     return on && st.look === 'shown';

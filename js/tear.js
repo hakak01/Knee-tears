@@ -202,7 +202,7 @@ export class Tear {
    *  (medial) or figure-of-4 (lateral) position opens the joint: more room to lift. */
   _femurCap(was) {
     const c = this.cur, K = this.knee, B = K.sdf && K.sdf.fields, x = this.st.state[0];
-    if (!B || !B.femur || !K.femInv || !(x > was) || !(x > 0.005)) return;
+    if (!B || !B.femur || !K.femInv || !(x > was) || !(x > 0.005) || K.away) return;   // knee-tears pull-out: no femur on the leaf
     const fi = K.femInv.elements, S = c.slid, R = c.rest, off = [0, 0, 0], pr = [0, 0, 0], st = [0];
     const femAt = (px, py, pz) => B.femur.dist(fi[0] * px + fi[4] * py + fi[8] * pz + fi[12], fi[1] * px + fi[5] * py + fi[9] * pz + fi[13], fi[2] * px + fi[6] * py + fi[10] * pz + fi[14]);
     const gap = (lift, i) => {   // femur distance of leaf point i at this lift (slid mesh = knee frame)
