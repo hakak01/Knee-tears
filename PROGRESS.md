@@ -338,10 +338,22 @@
   the monitor, so the grip went to the handle. Now the nearer one wins. vgrab test 2b checks both ways. Version shown on the
   web page is now v0.9.1 (to check the Quest has the new code).
 
+### Pull-out handle moved + touch grab (owner request 20 Dec 2026)
+- The handle used to float right over the knee and blocked the view. Now it sits on the line of the femoral shaft, ~3 cm past
+  the top end of the femur scan (knee frame, femur as built: (−11, 140, 27) mm; js/pullmath.js FEMUR_HANDLE_MM), so it moves
+  with the knee position. In the box it is kept at least 3 cm above the box top (outside the box, reachable). Out of the box
+  it stays on the femur line (× zoom). In the emulator at 90°: 11.8 cm sideways from the knee centre, 3 cm above the box.
+- Version on the web page now v0.9.2.
+- Grab by touch: put the controller on the handle (within 6 cm, PULL.touchR) and squeeze the grip; the laser still works too.
+  The ball lights up when the controller is close. A 2nd hand on the handle by touch also counts (zoom).
+- Tests: tests/pull.test.mjs (handle point, follows flexion, above the box, off the joint, out = femur line) and
+  tests/vpull.test.cjs (handle place in the app; touch grab without the laser; back home) pass; vgrab still passes.
+
 ## Next
 - Owner: on the Quest, point at the monitor or the panel and hold the grip to move it (either hand). Tell me if it is easy.
 - Owner: try Fine-tune on the Quest (now hip style): scope and probe; arrows, stick press / B / Y to change arrow or ring,
   sticks to step, grip = coarse, grab with the other hand. Tell me: arrows easy to see? step sizes right?
+- Owner: check the new pull-out handle place (femur shaft end, above / behind the box) and the touch grab on the Quest.
 - Owner: test the pull-out on the Quest: grab the handle with each hand, zoom with both, scope + probe on the knee in the
   air, tibia part. Tell me: handle place / size OK? 10 cm "goes home" distance OK? FPS while it is out (zoomed).
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,

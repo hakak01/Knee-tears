@@ -52,7 +52,7 @@ import { swapHands } from './hands.js';
 import { FineTune } from './finetune.js';       // knee-tears fine-tune: lay the virtual rods on the real rods by hand
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.9.1';   // knee-tears: grip moves the monitor / panel (monitor in front of the knee handle wins)
+export const APP_VERSION = '0.9.2';   // knee-tears: pull-out handle on the femoral shaft, grab by touch
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -279,7 +279,7 @@ xr.onAButton = () => {
 xr.onLeftTrigger = () => { if (menu.tab() === 'probe' && !shaft.active()) probeCal.trigger(); };   // probe calibration steps
 xr.onLeftStick = () => { if (!tuneOn()) kneePose.next(); };   // next knee position (knee-tears: no buzz; fine-tune page: next arrow / ring)
 xr.onYButton = () => { if (!tuneOn()) io.cycleRod(); };   // knee-tears repair R4 / R5: short Y press = next left rod (probe, IO cannula, OI needle, grasper); fine-tune page: next arrow / ring
-// knee-tears pull-out: either grip with its laser on the knee handle takes the knee (left: not while the probe is in a hole or
+// knee-tears pull-out: either grip with its laser on the knee handle, or with the controller on it (handle move), takes the knee (left: not while the probe is in a hole or
 // an inside-out needle is out: there the grip is the probe grip / the needle pull-back)
 xr.getTargets = () => pull.targets();
 xr.getGrabbables = () => (scope.monitor.visible ? scope.grabMeshes : []);   // knee-tears: laser shows on the monitor (grip = move it)
@@ -516,7 +516,7 @@ renderer.setAnimationLoop(time => {
     ft.update(dt, tuneOn());                     // knee-tears fine-tune: grab (other hand's trigger) / thumbstick steps, bright copy
     kneePose.update(t);                          // knee position (femur + patella), animated ~1 s
     // knee in the box (null until the box is calibrated); knee-tears pull-out: or out of it, held / floating / zoomed
-    knee.apply(pull.update(dt, box.kneeT(), box.frame ? box.frame.holes.al.p : null, xr.controllers), S.settings.kneeLook);
+    knee.apply(pull.update(dt, box.kneeT(), box.frame ? box.frame.holes.al.p : null, xr.controllers, knee.femMat ? knee.femMat.elements : null), S.settings.kneeLook);   // handle move: handle on the femoral shaft
     parts.setAway(pull.away());                   // tibia part out: the femur side stays in the box (room + scope copy)
     knee.hideInside(skin.apply(knee));            // knee-tears repair R2: skin over the knee (shown: the inside is not drawn)
     danger.apply(knee); danger.update(skin, repair);   // repair R3: incision, spoon, structures

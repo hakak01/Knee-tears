@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { PULL, TIBIA_PART, FEMUR_SIDE, qFromTo, qMul, compose, decompose, invSim, mul4, apply, placeMatrix, matrixPlace, holdOffset, held,
-  twoHand, blendM, nearHome, zoomOf, iconHome, iconOut, rayDist, awayMatrix, dist3 } from '../js/pullmath.js';
+  twoHand, blendM, nearHome, zoomOf, iconHome, iconOut, handleKnee, rayDist, awayMatrix, dist3 } from '../js/pullmath.js';
 import { toKnee } from '../js/kneemath.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,26 +61,33 @@ const q90 = qFromTo([1, 0, 0], [0, 0, 1]), qq = qMul(q90, [0, 0, 0, 1]);
 ok(Math.abs(Math.hypot(...qq) - 1) < 1e-12 && near(apply(compose([0, 0, 0], q90, 1), [1, 0, 0]), [0, 0, 1], 1e-12), 'shortest turn x -> z');
 
 // ---- 5. back home
-const Mh = compose([0.1, 0.8, -0.6], qAxis([0, 1, 0.2], 10), 1), Mo = compose([0.5, 1.2, -0.2], qAxis([1, 1, 0], 120), 3);
-ok(maxDiff(blendM(Mo, Mh, 0), Mo) < 1e-9 && maxDiff(blendM(Mo, Mh, 1), Mh) < 1e-9, 'glide home: starts where it was let go, ends exactly at home');
-const g5 = blendM(Mo, Mh, 0.5);
+const Mhh = compose([0.1, 0.8, -0.6], qAxis([0, 1, 0.2], 10), 1), Mo = compose([0.5, 1.2, -0.2], qAxis([1, 1, 0], 120), 3);
+ok(maxDiff(blendM(Mo, Mhh, 0), Mo) < 1e-9 && maxDiff(blendM(Mo, Mhh, 1), Mhh) < 1e-9, 'glide home: starts where it was let go, ends exactly at home');
+const g5 = blendM(Mo, Mhh, 0.5);
 ok(Math.abs(zoomOf(g5) - 2) < 1e-9 && near(apply(g5, [0, 0, 0]), [0.3, 1.0, -0.4], 1e-9), 'half way: half way there, half the extra zoom');
-const shift = d => compose([Mh[12] + d, Mh[13], Mh[14]], decompose(Mh).q, 1.7);
-ok(nearHome(shift(0.09), Mh) && !nearHome(shift(0.11), Mh), `let go 9 cm from home: goes home; 11 cm: stays out (limit ${PULL.homeM * 100} cm)`);
+const shift = d => compose([Mhh[12] + d, Mhh[13], Mhh[14]], decompose(Mhh).q, 1.7);
+ok(nearHome(shift(0.09), Mhh) && !nearHome(shift(0.11), Mhh), `let go 9 cm from home: goes home; 11 cm: stays out (limit ${PULL.homeM * 100} cm)`);
 
 // ---- 6. the handle
-const al = [0.05, 0.9, -0.3], ih = iconHome([0.07, 0.86, -0.36], al);
-ok(Math.abs(ih[1] - (al[1] + PULL.alToTopM + PULL.iconOverTopM)) < 1e-12 && ih[0] === 0.07 && ih[2] === -0.36,
-  `handle at home: over the knee centre, ${(PULL.iconOverTopM * 100).toFixed(0)} cm above the top of the box`);
+// handle move (owner 20 Dec 2026): on the femoral shaft line past the femur top, above the box top at home, never over the joint
+const al = [0.05, 0.9, -0.3], Mbox = compose([0.07, 0.86, -0.36], qAxis([1, 0, 0], -90), 1);   // 90°-like: femur (+y) turned level
+const hk = handleKnee(null), Ff = compose([0, 0, 0], qAxis([1, 0, 0], -60), 1), hf = handleKnee(Ff);
+ok(Math.abs(hk[1] - 0.14) < 1e-12 && hk[1] > 0.112 + 0.02, `handle point: ${(hk[1] * 1000).toFixed(0)} mm up the femur (scan top 112 mm)`);
+ok(near(hf, apply(Ff, hk), 1e-12), 'handle point follows the femur pose (flexion)');
+const ih = iconHome(Mbox, al), raw = apply(Mbox, hk), cH = [Mbox[12], Mbox[13], Mbox[14]];
+ok(Math.abs(ih[1] - Math.max(raw[1], al[1] + PULL.alToTopM + PULL.iconOverTopM)) < 1e-12 && ih[0] === raw[0] && ih[2] === raw[2],
+  `handle at home: on the shaft line, at least ${(PULL.iconOverTopM * 100).toFixed(0)} cm above the top of the box`);
+const horiz = Math.hypot(ih[0] - cH[0], ih[2] - cH[2]);
+ok(horiz > 0.1, `handle at home: ${(horiz * 100).toFixed(1)} cm away from the knee centre sideways (not over the joint)`);
 const io = iconOut(Mz);
-ok(near(io, [Mz[12], Mz[13] + PULL.iconUpM * 2.5, Mz[14]], 1e-12), 'handle out of the box: above the knee centre (× zoom)');
+ok(near(io, apply(Mz, hk), 1e-12) && Math.abs(dist3(io, apply(Mz, [0, 0, 0])) - 2.5 * Math.hypot(...hk)) < 1e-9, 'handle out of the box: on the femoral shaft line (× zoom)');
 ok(Math.abs(rayDist([0, 0, 0], [0, 0, -1], [0.03, 0, -1]) - 0.03) < 1e-12 && Math.abs(rayDist([0, 0, 0], [0, 0, -1], [0, 0.04, 0.5]) - Math.hypot(0.04, 0.5)) < 1e-12,
   'laser to knee centre distance (only in front of the controller)');
 
 // ---- 7. tibia part out: the femur side stays home
-const D = awayMatrix(Mo, Mh);
-ok(maxDiff(mul4(Mo, D), Mh) < 1e-9, 'tibia part out (zoomed ×3): femur side drawn exactly at its place in the box');
-ok(maxDiff(awayMatrix(Mh, Mh), I) < 1e-9, 'at home: femur side where it always is');
+const D = awayMatrix(Mo, Mbox);
+ok(maxDiff(mul4(Mo, D), Mbox) < 1e-9, 'tibia part out (zoomed ×3): femur side drawn exactly at its place in the box');
+ok(maxDiff(awayMatrix(Mbox, Mbox), I) < 1e-9, 'at home: femur side where it always is');
 const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'models/knee/manifest.json'), 'utf8'));
 const all = man.glb.parts, both = TIBIA_PART.filter(k => FEMUR_SIDE.includes(k));
 ok(both.length === 0 && [...TIBIA_PART, ...FEMUR_SIDE].sort().join() === [...all].sort().join(),

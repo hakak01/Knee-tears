@@ -13,9 +13,9 @@ export const PULL = {
   zoomMin: 0.5, zoomMax: 5,
   iconR: 0.014,       // the handle ball (m)
   hitR: 0.035,        // the laser takes the handle within this radius (m)
-  iconOverTopM: 0.07, // at home: the handle floats this far above the top of the box
+  iconOverTopM: 0.03, // at home: the handle is at least this far above the top of the box (handle move, owner 20 Dec 2026)
   alToTopM: 0.081,    // the AL hole lies this far below the inside top of the small box (docs/box_template.json alFromTopMM)
-  iconUpM: 0.12,      // out of the box: the handle floats this far above the knee centre (× zoom)
+  touchR: 0.06,       // handle move (owner 20 Dec 2026): a grip squeezed with the controller this close to the handle takes it (no laser)
   grabR: 0.09,        // second hand: its laser or its controller within this distance (× zoom) of the knee centre takes it
 };
 // Owner: the TIBIA PART = tibia + fibula, both menisci (with the tear), both tibial cartilages, ACL, PCL, MCL, LCL and the
@@ -152,13 +152,24 @@ export const nearHome = (M, Mhome, r = PULL.homeM) => dist3([M[12], M[13], M[14]
 /** Zoom of a matrix (1 = true size). */
 export const zoomOf = M => Math.hypot(M[0], M[1], M[2]);
 
-/** The handle at home: above the knee centre, PULL.iconOverTopM above the top of the box (from its AL hole), room y = up. */
-export function iconHome(centre, alHole) {
-  const top = alHole ? alHole[1] + PULL.alToTopM : centre[1];
-  return [centre[0], Math.max(top + PULL.iconOverTopM, centre[1] + 0.1), centre[2]];
+// knee-tears handle move (owner request 20 Dec 2026: the handle over the knee blocked the view): the handle sits on the line of
+// the femoral shaft, ~3 cm past the top end of the femur scan (femur as built, knee frame mm: shaft centre (−9, 107, 25) at
+// its top, (−5, 75, 23) lower down; scan top y 112 mm), so it moves with the knee position (flexion) and stays off the joint.
+export const FEMUR_HANDLE_MM = [-11, 140, 27];
+/** The handle point in the knee frame (m) with the femur posed by F (column-major 4×4 array, as built -> posed) or as built. */
+export function handleKnee(F) {
+  const p = FEMUR_HANDLE_MM.map(x => x / 1000);
+  return F ? apply(F, p) : p;
 }
-/** ...out of the box: above the knee centre (× zoom). */
-export const iconOut = M => [M[12], M[13] + PULL.iconUpM * zoomOf(M), M[14]];
+/** The handle at home (M = the knee's place in the box): on the femoral shaft line, but never lower than PULL.iconOverTopM
+ *  above the top of the box (from its AL hole), room y = up, so the hand can reach it outside the box. */
+export function iconHome(M, alHole, F) {
+  const p = apply(M, handleKnee(F));
+  if (alHole) p[1] = Math.max(p[1], alHole[1] + PULL.alToTopM + PULL.iconOverTopM);
+  return p;
+}
+/** ...out of the box: on the femoral shaft line (× zoom: it is part of the knee's frame). */
+export const iconOut = (M, F) => apply(M, handleKnee(F));
 
 /** Shortest distance from point p to the ray o + t·d (t ≥ 0, d unit). */
 export function rayDist(o, d, p) {

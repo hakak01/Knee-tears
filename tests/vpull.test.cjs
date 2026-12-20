@@ -101,9 +101,23 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   // ---- 1. the handle
   const h1 = await page.evaluate(() => ({ vis: __app.pull.group.visible, p: __app.pull.group.position.toArray(), home: __home(), K: __K(), out: __app.pull.out }));
   ok(h1.vis && !h1.out && diff(h1.K, h1.home) < 1e-9, 'handle shown; knee drawn at its place in the box');
-  ok(Math.abs(h1.p[0] - h1.home[12]) < 0.002 && Math.abs(h1.p[2] - h1.home[14]) < 0.002 && h1.p[1] > AL[1] + 0.081 + 0.05,
-    `handle over the knee centre, ${((h1.p[1] - AL[1] - 0.081) * 100).toFixed(1)} cm above the top of the box`);
-  const icon = h1.p;
+  // handle move (owner 20 Dec 2026): on the femoral shaft line past the femur top, off the joint, above the box top
+  const hx = await page.evaluate(() => { const F = __app.knee.femMat; const p = new __app.THREE.Vector3(-0.011, 0.14, 0.027).applyMatrix4(F); p.applyMatrix4(__app.knee.group.matrix); return p.toArray(); });
+  const side = Math.hypot(h1.p[0] - h1.home[12], h1.p[2] - h1.home[14]);
+  ok(Math.abs(h1.p[0] - hx[0]) < 0.003 && Math.abs(h1.p[2] - hx[2]) < 0.003 && h1.p[1] >= Math.max(hx[1], AL[1] + 0.081 + 0.03) - 0.003 && side > 0.08,
+    `handle on the femoral shaft line, ${(side * 100).toFixed(1)} cm sideways from the knee centre, ${((h1.p[1] - AL[1] - 0.081) * 100).toFixed(1)} cm above the box top`);
+  // touch: the controller on the handle (laser pointing away) + grip takes it; let go near home: it goes back
+  await page.evaluate(([ic]) => { __aim('right', [ic[0], ic[1] + 0.4, ic[2] + 0.4], [ic[0], ic[1] + 0.4, ic[2] + 1.4]); }, [h1.p]); await sleep(300);
+  await page.evaluate(([ic]) => { const s = __st('right'); s.grip.updateMatrixWorld(); const g = new __app.THREE.Vector3().setFromMatrixPosition(s.grip.matrixWorld); __move('right', [ic[0] - g.x + 0.02, ic[1] - g.y, ic[2] - g.z]); }, [h1.p]); await sleep(500);
+  const t0 = await page.evaluate(() => { const s = __st('right'); return { aim: !!(s.aim && s.aim.object === __app.pull.hit) }; });
+  await squeeze('right', 1);
+  const t1 = await page.evaluate(() => ({ out: __app.pull.out, held: __app.pull.heldBy('right') }));
+  ok(!t0.aim && t1.out && t1.held, 'controller on the handle (no laser on it) + grip: knee taken');
+  await squeeze('right', 0); await sleep(800);
+  const t2 = await page.evaluate(() => ({ out: __app.pull.out }));
+  ok(!t2.out, 'let go where it was: back home');
+  await page.evaluate(() => { __inst('right', 'scope', [0.5, 1.0, 0.2], [1, 0, 0]); }); await sleep(600);
+  const icon = await page.evaluate(() => __app.pull.group.position.toArray());
   await page.evaluate(([ic]) => __aim('right', [ic[0] + 0.1, ic[1] + 0.15, ic[2] + 0.35], ic), [icon]); await sleep(500);
   const aim = await page.evaluate(() => { const s = __st('right'); return { aim: !!(s.aim && s.aim.object === __app.pull.hit), ray: s.ray.visible, dot: s.dot.visible }; });
   ok(aim.aim && aim.ray && aim.dot, 'right laser on the handle: laser + dot shown');
