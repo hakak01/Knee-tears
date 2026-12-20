@@ -117,8 +117,9 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   meniscus stop. Menu "Outside-in" page (`pages.oi`, Repair page "Outside-in ▸"); left buzz only for probe / OI needle.
 - Pull-out (owner request 20 Dec 2026; code marked "pull-out"): `js/pullmath.js` (Node-tested: PULL constants, TIBIA_PART /
   FEMUR_SIDE, matrices column-major, holdOffset / held, twoHand (zoom ×0.5..×5), blendM, nearHome 10 cm, iconHome / iconOut,
-  awayMatrix), `js/pull.js` (PullOut: handle over the knee (layer 0), squeeze(hand, down, s) from xr.onSqueeze (either
-  grip, laser on the handle; 2nd hand laser on the knee = zoom), update(dt, home, alHole, controllers) -> placement for
+  awayMatrix, handleKnee / FEMUR_HANDLE_MM), `js/pull.js` (PullOut: handle on the femoral shaft line past the femur top, at
+  home ≥ 3 cm above the box top (layer 0), squeeze(hand, down, s) from xr.onSqueeze (either grip, laser on the handle or
+  controller within PULL.touchR 6 cm; 2nd hand laser on the knee = zoom), update(dt, home, alHole, controllers) -> placement for
   knee.apply (out: { R × zoom, t, s }), away() -> D for parts.setAway). `settings.pull.part` 'knee' | 'tibia' (Knee page
   "Pull out"). Tibia: knee.group = the pulled tibia part, femur side drawn at D = M⁻¹·home (knee.away; femur / patella left
   out of scope.hardDist, parts.boneDist / cartilageDist, knee.hardDist; skin + soft hidden; tear _femurCap off). Box stop:

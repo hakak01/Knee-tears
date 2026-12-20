@@ -1,5 +1,7 @@
-// knee-tears pull-out (owner request 20 Dec 2026): a handle (amber ball + ring + label) floats over the knee. Point a laser
-// at it and squeeze the grip (either hand): the knee comes out of the box as it is (same position, skin / knee look, tear,
+// knee-tears pull-out (owner request 20 Dec 2026): a handle (amber ball + ring + label) floats on the line of the femoral
+// shaft, just past the femur's top end (handle move, owner 20 Dec 2026: it used to float over the knee and block the view;
+// above the box top when at home). Point a laser at it, or simply put the controller on it (within 6 cm), and squeeze the
+// grip (either hand): the knee comes out of the box as it is (same position, skin / knee look, tear,
 // stitches) and turns with the hand. Let go: it floats where it is. Grab the handle again to move it. While one hand holds
 // it, the other hand's grip (laser on the knee or the handle, or the controller near the knee) = both hands: apart = bigger,
 // together = smaller (zoom ×0.5 .. ×5). Let go with the knee centre within 10 cm of its place in the box: it glides home,
@@ -68,7 +70,7 @@ export class PullOut {
       this.two = { a0: this._handP(this.hands.left.s), b0: this._handP(this.hands.right.s), M0: this.M.slice() };
       return true;
     }
-    if (!s.aim || s.aim.object !== this.hit) return false;
+    if (!this._onHandle(s)) return false;
     if (!this.M) this.M = this.home.slice();                       // out of the box: starts exactly where it was
     this.glide = null;
     const H = this._hand(s), Hi = invSim(H);
@@ -76,9 +78,15 @@ export class PullOut {
     return true;
   }
 
-  /** The second hand points at the knee or the handle, or is near the knee centre. */
-  _onKnee(s) {
+  /** knee-tears handle move: the laser is on the handle, or the controller is on it (touch, PULL.touchR). */
+  _onHandle(s) {
     if (s.aim && s.aim.object === this.hit) return true;
+    return !!this.group.visible && !!s.grip && dist3(this._handP(s), this.group.position.toArray()) <= PULL.touchR;
+  }
+
+  /** The second hand points at the knee or the handle, or is near the knee centre or the handle. */
+  _onKnee(s) {
+    if (this._onHandle(s)) return true;
     const c = [this.M[12], this.M[13], this.M[14]], r = PULL.grabR * zoomOf(this.M);
     if (dist3(this._handP(s), c) <= r) return true;
     s.ctrl.updateMatrixWorld();
@@ -100,9 +108,11 @@ export class PullOut {
 
   /**
    * Every frame in MR. home = the knee's place in the box (js/boxmath.js placement { R, t }) or null, alHole = the AL hole
-   * (room) for the handle height, controllers = xr.controllers (hover). Returns the placement to draw the knee at.
+   * (room) for the handle height, controllers = xr.controllers (hover), F = the femur pose (knee frame, column-major array,
+   * js/knee.js femMat) for the handle on the femoral shaft. Returns the placement to draw the knee at.
    */
-  update(dt, home, alHole, controllers = []) {
+  update(dt, home, alHole, controllers = [], F = null) {
+    this.F = F;
     if (!home) { this.reset(); this.group.visible = false; this.home = null; return null; }
     this.home = placeMatrix(home);
     for (const h of HANDS) if (this.hands[h] && !this.hands[h].s.source) this._let(h);   // controller lost
@@ -129,13 +139,13 @@ export class PullOut {
     let p;
     const first = heldHands.map(h => this.hands[h]).find(h => h.icon);   // the hand that took the handle (both hands: it stays there)
     if (first) p = apply(this._hand(first.s), first.icon);
-    else p = this.M ? iconOut(this.M) : iconHome(home.t, alHole);
+    else p = this.M ? iconOut(this.M, this.F) : iconHome(this.home, alHole, this.F);
     const at = this.group.position;
     if (first || !this._iconAt) at.fromArray(p);
     else at.lerp(new THREE.Vector3(...p), 1 - Math.exp(-dt / ICON_TAU));
     this._iconAt = true;
     this.face.lookAt(this.camera.getWorldPosition(new THREE.Vector3()));
-    const hover = controllers.some(s => s.aim && s.aim.object === this.hit);
+    const hover = controllers.some(s => s && s.source && (s.hand === 'left' || s.hand === 'right') && this._onHandle(s));   // laser or touch
     this.ballMat.color.setHex(heldHands.length ? 0x40e0ff : hover ? 0xffe070 : 0xffb020);
     this.ball.scale.setScalar(hover || heldHands.length ? 1.25 : 1);
     const z = this.zoom(), what = this.part === 'tibia' ? 'tibia' : 'knee';
