@@ -168,7 +168,7 @@ export class Calibrator {
     // use it at once (the green tip sphere moves to the new tip) and save
     const c = this.store();
     c.tipM = r.tip.map(x => +x.toFixed(6)); c.hasTip = true; c.use = true;
-    if (c.adjMM) c.adjMM = [0, 0, 0];   // probe: the fine-adjust shift belonged to the old tip
+    if (c.adjMM) c.adjMM = [0, 0, 0];   // the fine-tune shift belonged to the old tip (knee-tears: scope too)
     c.tipRmsMM = +r.rmsMM.toFixed(2); c.swingDeg = +r.swingDeg.toFixed(1); c.tipSamples = r.n;
     c.date = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }); // local time
     changed();
@@ -187,7 +187,8 @@ export class Calibrator {
     c.axis = r.axis.map(x => +x.toFixed(6)); c.hasAxis = true; c.use = true;
     c.axisErrDeg = +r.errDeg.toFixed(2); c.twistDeg = +r.twistDeg.toFixed(0);
     c.offAxisMM = r.offAxisMM === null ? 0 : +r.offAxisMM.toFixed(2);
-    if (c.adjDeg) { c.adjDeg = [0, 0]; c.axisBy = 'roll'; c.lenM = Math.max(0.08, +r.axis.reduce((t, a, i) => t + a * c.tipM[i], 0).toFixed(4)); } // probe
+    if (c.adjDeg) c.adjDeg = [0, 0];   // the fine-tune turn belonged to the old direction (knee-tears: scope too)
+    if (this.label === 'Probe') { c.axisBy = 'roll'; c.lenM = Math.max(0.08, +r.axis.reduce((t, a, i) => t + a * c.tipM[i], 0).toFixed(4)); }
     changed();
   }
 

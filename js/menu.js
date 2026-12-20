@@ -14,6 +14,9 @@
 // knee-tears repair R5: + an "Outside-in" page (Repair page "Outside-in" button; the Repair tab stays lit): left rod, the
 // sequence (Feed suture / Feed loop / Pull loop / Tie over capsule), live needle text, Rodeo 2000 hints, the 4 foam windows
 // (calibrate: 4 scope-tip corner touches, right trigger; A = cancel).
+// knee-tears fine-tune (owner request 20 Dec 2026): + a "Fine-tune" page (js/finetune.js), opened from the Rod page (scope) or
+// the Probe / Needle / Outside-in pages (left rod); the Rod or Probe tab stays lit. Rows with − / + steps, step size, Undo,
+// Reset, and the grab hint (other hand's trigger).
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -32,6 +35,8 @@ import { STEPS as DSTEPS } from './dangermath.js';
 import { SKIN_LOOKS, SKIN_LOOK_NAME, TONE_NAME } from './skin.js';
 import { ROD_MODES, ROD_READY, ZONES, ZONE_IDS } from './insidemath.js';   // repair R4
 import { WIN_IDS, WIN_NAME, hint, STEP_ROD } from './outsidemath.js';       // repair R5
+import { ROWS } from './finetunemath.js';                                    // knee-tears fine-tune
+import { ROW_LABEL, ROW_BTN } from './finetune.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
@@ -45,7 +50,7 @@ export function createMenu(a) {
   let tab = 'box';
   // knee-tears step 2A: 9 tabs (+ Tear); repair R1: 10 tabs (+ Repair)
   const tabs = () => [['rod', 'Rod'], ['box', 'Box'], ['scope', 'Scope'], ['pose', 'Pos'], ['knee', 'Knee'], ['tear', 'Tear'], ['repair', 'Repair'], ['probe', 'Probe'],
-    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id || (id === 'repair' && (tab === 'needle' || tab === 'oi')), size: 14 }));
+    ['drill', 'Drill'], ['tour', 'Tour']].map(([id, name], i) => B(20 + i * 56, 16, 54, 52, name, () => setTab(id), { active: () => tab === id || (id === 'repair' && (tab === 'needle' || tab === 'oi')) || (tab === 'tune' && id === (a.ft.which === 'scope' ? 'rod' : 'probe')), size: 14 }));
   // v4.1 Exit MR on every page: press twice within 3 s (a stray press must not end the session)
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
@@ -68,6 +73,7 @@ export function createMenu(a) {
     B(20, 664, 275, 54, () => `Smoothing: ${S.settings.filter.on ? 'ON' : 'off'}`, () => { S.settings.filter.on = !S.settings.filter.on; S.changed(); }),
     B(305, 664, 275, 54, () => `Controllers: ${S.settings.showControllers ? 'shown' : 'hidden'}`, () => { S.settings.showControllers = !S.settings.showControllers; S.changed(); }),
     T(20, 730, 560, 60, () => calibSummary(), { size: 20, wrap: true, color: COLORS.info }),
+    B(20, 800, 560, 56, 'Fine-tune the scope on the real rod ▸', () => openTune('scope', 'rod'), { disabled: () => calib.isRecording(), size: 21 }),   // knee-tears fine-tune
   ];
   const bv = () => box.view();
   const boxPage = [
@@ -220,8 +226,9 @@ export function createMenu(a) {
     B(210, 630, 180, 52, () => `Contact: ${onOff(S.settings.contact.on)}`, () => { S.settings.contact.on = !S.settings.contact.on; S.changed(); }),
     B(400, 630, 180, 52, 'Reset counts', () => { a.contact.reset(); a.box.resetCounts(); }),
     // v4.0: scope <-> probe between the controllers (js/hands.js; words on the panel follow), hook turned by the thumbstick
-    B(20, 690, 230, 52, 'Probe hand: LEFT', () => a.swapHands(), { active: () => S.settings.hands.swap, disabled: () => pcal.isRecording() || shc.active(), size: 21 }),
-    T(260, 686, 320, 60, 'Left thumbstick left / right = turn the hook (or turn the controller).', { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
+    B(20, 690, 180, 52, 'Probe hand: LEFT', () => a.swapHands(), { active: () => S.settings.hands.swap, disabled: () => pcal.isRecording() || shc.active(), size: 19 }),
+    B(210, 690, 180, 52, 'Fine-tune ▸', () => openTune('probe', 'probe'), { disabled: () => pcal.isRecording() || shc.active(), size: 20 }),   // knee-tears fine-tune
+    T(400, 686, 180, 60, 'Left stick ◀ ▶ = turn the hook.', { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
     T(20, 748, 560, 96, () => { const v = a.contact.view(); return [v.status, ...v.lines.slice(0, 2), v.scuffs].filter(Boolean).join('\n'); }, { size: 19, wrap: true, lineHeight: 24 }),
     T(20, 846, 560, 30, () => `${probeSummary()} · ${a.box.depthLine('probe')}`, { size: 18, color: COLORS.good }),
   ];
@@ -297,8 +304,9 @@ export function createMenu(a) {
   const ROD_LABEL = { probe: 'Probe', io: 'IO cannula', oi: 'OI needle', grasp: 'Grasper' };
   const kneeNow = () => { const r = a.kneePose && a.kneePose.res; return r ? `${Math.round(r.flexDeg)}° flexion` : 'position not set'; };
   const needlePage = [
-    T(20, 84, 360, 40, 'Inside-out needle', { size: 30, weight: 700, color: '#ffffff' }),
-    B(400, 82, 180, 44, '◂ Repair', () => setTab('repair'), { size: 20 }),
+    T(20, 84, 300, 40, 'Inside-out needle', { size: 30, weight: 700, color: '#ffffff' }),
+    B(330, 82, 120, 44, 'Fine-tune', () => openTune('probe', 'needle'), { size: 18 }),   // knee-tears fine-tune
+    B(460, 82, 120, 44, '◂ Repair', () => setTab('repair'), { size: 18 }),
     T(20, 130, 560, 44, 'Left rod: buttons below or a short Y press. Trigger = needle 10 mm out · hold = slow · grip = pull back.',
       { size: 17, wrap: true, color: '#8fb0b8', lineHeight: 21 }),
     T(20, 178, 560, 28, 'Left rod', { size: 21, weight: 700, color: '#ffffff' }),
@@ -326,8 +334,9 @@ export function createMenu(a) {
   // ---- Outside-in (knee-tears repair R5): foam windows, OI needle, grasper, the Menge 2016 sequence ----
   const oi = a.oi, ow = a.oiwin, flexNow = () => { const r = a.kneePose && a.kneePose.res; return r ? r.flexDeg : 90; };
   const oiPage = [
-    T(20, 84, 360, 40, 'Outside-in needle', { size: 30, weight: 700, color: '#ffffff' }),
-    B(400, 82, 180, 44, '◂ Repair', () => setTab('repair'), { size: 20 }),
+    T(20, 84, 300, 40, 'Outside-in needle', { size: 30, weight: 700, color: '#ffffff' }),
+    B(330, 82, 120, 44, 'Fine-tune', () => openTune('probe', 'oi'), { size: 18 }),   // knee-tears fine-tune
+    B(460, 82, 120, 44, '◂ Repair', () => setTab('repair'), { size: 18 }),
     T(20, 128, 560, 24, 'Left rod (or a short Y press). Grasper: left trigger = close the jaws.', { size: 17, color: '#8fb0b8' }),
     ...ROD_MODES.map((id, i) => B(20 + i * 142, 156, 132, 46, ROD_LABEL[id], () => io.setRod(id), { active: () => (S.settings.repair.rod || 'probe') === id,
       disabled: () => !ROD_READY[id], size: 19, color: () => (STEP_ROD[oi.step] === id && (S.settings.repair.rod || 'probe') !== id ? '#6a5414' : undefined) })),   // the rod this step wants
@@ -388,11 +397,41 @@ export function createMenu(a) {
     B(20, 792, 275, 52, () => `Target marker: ${onOff(to().marker)}`, () => { to().marker = !to().marker; S.changed(); }),
     B(305, 792, 275, 52, () => `Hold ${to().holdS} s · centre ±${to().coneDeg}°`, () => { to().holdS = to().holdS === 1 ? 2 : 1; S.changed(); }, { size: 20 }),
   ];
+  // ---- Fine-tune (knee-tears, owner request 20 Dec 2026; js/finetune.js) ----
+  const ft = a.ft;
+  let tuneBack = 'rod';
+  function openTune(which, back) { ft.select(which); tuneBack = back; setTab('tune'); }
+  const grabHand = () => (ft.which === 'scope' ? 'LEFT' : 'RIGHT');
+  const tunePage = [
+    T(20, 84, 400, 40, () => ft.title(), { size: 30, weight: 700, color: '#ffffff' }),
+    B(430, 82, 150, 44, '◂ Back', () => setTab(tuneBack), { size: 20 }),
+    B(20, 134, 275, 50, 'Scope (RIGHT rod)', () => ft.select('scope'), { active: () => ft.which === 'scope', size: 20 }),
+    B(305, 134, 275, 50, 'Probe / needle (LEFT rod)', () => ft.select('probe'), { active: () => ft.which === 'probe', size: 19 }),
+    T(20, 192, 560, 112, () => `Hold the real rod still, in view, out of the box holes. The bright copy = the virtual rod.\n` +
+      `GRAB: hold the ${grabHand()} TRIGGER and move that hand: the bright rod moves with it. Lay it on the real rod, let go = keep.\n` +
+      'STEPS: − / + below, or thumbstick up / down on the ▶ row.', { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
+    ...ROWS.flatMap((id, i) => {
+      const y = 310 + i * 56;
+      return [
+        B(20, y, 300, 50, () => `${ft.row === id ? '▶ ' : '   '}${ROW_LABEL[id]}`, () => ft.setRow(id), { align: 'left', active: () => ft.row === id, size: 19 }),
+        B(330, y, 120, 50, ROW_BTN[id][0], () => ft.step(id, -1), { size: 19 }),
+        B(460, y, 120, 50, ROW_BTN[id][1], () => ft.step(id, +1), { size: 19 }),
+      ];
+    }),
+    B(20, 594, 180, 52, () => ft.stepText(), () => ft.toggleCoarse(), { active: () => ft.coarse, size: 19 }),
+    B(210, 594, 180, 52, 'Undo', () => ft.undoLast(), { disabled: () => !ft.undo.length, size: 21 }),
+    B(400, 594, 180, 52, 'Reset to calib.', () => ft.reset(), { size: 20 }),
+    T(20, 656, 560, 56, () => ft.summary(), { size: 19, wrap: true, color: COLORS.good, lineHeight: 24 }),
+    T(20, 714, 560, 56, () => ft.msg, { size: 18, wrap: true, color: '#ffe08a', lineHeight: 22 }),
+    T(20, 774, 560, 96, () => `Up / down / left / right = as you see it now. "Hand end" rows turn the rod about its tip. ` +
+      (ft.which === 'probe' ? 'One fine-tune for the left rod: probe, IO cannula, OI needle and grasper. ' : '') +
+      'A new tip calibration clears the shift, a new direction calibration clears the turn.', { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
+  ];
   const pages = { rod: [...tabs(), ...rod, ...common()], box: [...tabs(), ...boxPage, ...common()], scope: [...tabs(), ...scopePage, ...common()],
     pose: [...tabs(), ...posePage, ...common()], knee: [...tabs(), ...knee, ...common()], tear: [...tabs(), ...tearPage, ...common()], repair: [...tabs(), ...repairPage, ...common()], needle: [...tabs(), ...needlePage, ...common()], oi: [...tabs(), ...oiPage, ...common()], probe: [...tabs(), ...probePage, ...common()],
-    drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()] };
+    drill: [...tabs(), ...drillPage, ...common()], tour: [...tabs(), ...tourPage, ...common()], tune: [...tabs(), ...tunePage, ...common()] };
   // texts are written for the normal setup (scope RIGHT, probe LEFT); the panel swaps the words when the hands are swapped
   const panel = new Panel({ width: W / PX_PER_M, height: H / PX_PER_M, pxPerM: PX_PER_M, items: pages[tab], words: handWords(S.settings) });
   function setTab(name) { tab = name; panel.setItems(pages[name]); }
-  return { panel, setTab, tab: () => tab, pages };
+  return { panel, setTab, tab: () => tab, pages, openTune };
 }

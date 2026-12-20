@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { buildScopeLook, steelMaterial, HUB_END_M } from './scopemodel.js';
+import { applyAdj } from './finetunemath.js';   // knee-tears fine-tune
 
 const DIAMETER_M = 0.004;  // 4 mm, like a real arthroscope sheath
 const TIP_RADIUS_M = 0.0025;
@@ -65,7 +66,9 @@ export class Rod {
     this.apply();
   }
 
-  /** Read the rod settings (calibration first, sliders as fallback) and move the meshes. */
+  /** Read the rod settings (calibration first, sliders as fallback) and move the meshes.
+   *  knee-tears fine-tune: settings.calib adjMM / adjDeg (Rod page "Fine-tune") move the rod on top of that; this.untuned =
+   *  the rod before the fine-tune (grip frame { tip, dir }), for js/finetune.js. */
   apply() {
     const r = settings.rod, c = settings.calib, d = THREE.MathUtils.DEG2RAD;
     // the manual slider pose
@@ -73,16 +76,24 @@ export class Rod {
     this.aim.rotation.set(r.pitchDeg * d, r.yawDeg * d, 0, 'YXZ'); // turn first, then tilt
     let len = r.lengthM;
     this.mode = 'manual';
+    const sliderDir = FORWARD.clone().applyQuaternion(this.aim.quaternion);
+    let tip = this.aim.position.clone().addScaledVector(sliderDir, len), dir = sliderDir;
+    const calibrated = c.use && c.hasTip;
 
-    if (c.use && c.hasTip) {
-      const tip = new THREE.Vector3().fromArray(c.tipM);
-      const dir = c.hasAxis ? new THREE.Vector3().fromArray(c.axis).normalize()
-                            : FORWARD.clone().applyQuaternion(this.aim.quaternion); // slider direction
+    if (calibrated) {
+      tip = new THREE.Vector3().fromArray(c.tipM);
+      dir = c.hasAxis ? new THREE.Vector3().fromArray(c.axis).normalize() : sliderDir; // slider direction
       // draw only the part outside the controller; fall back to the tip's distance along the rod
       len = this.visibleLenM || Math.max(0.05, tip.dot(dir));
+      this.mode = c.hasAxis ? 'calibrated' : 'tip only';
+    }
+    this.untuned = { tip: tip.toArray(), dir: dir.toArray() };
+    const adjMM = c.adjMM || [0, 0, 0], adjDeg = c.adjDeg || [0, 0];
+    if (calibrated || adjMM.some(x => x) || adjDeg.some(x => x)) {   // manual + no fine-tune: the slider pose as it was
+      const e = applyAdj(this.untuned.tip, this.untuned.dir, adjMM, adjDeg);
+      tip.fromArray(e.tip); dir = new THREE.Vector3().fromArray(e.axis);
       this.aim.quaternion.setFromUnitVectors(FORWARD, dir);
       this.aim.position.copy(tip).addScaledVector(dir, -len);
-      this.mode = c.hasAxis ? 'calibrated' : 'tip only';
     }
     this.lenM = len;
     this.tip.position.set(0, 0, -len);

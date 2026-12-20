@@ -9,13 +9,14 @@
 // 2. Texts: every panel text is written for the NORMAL setup (scope = RIGHT hand, probe = LEFT hand). While swapped,
 //    swapWords() shows them with LEFT/RIGHT and the A/X buttons exchanged (the scope-hand A button is then X).
 import { effective } from './probemath.js';
+import { applyAdj } from './finetunemath.js';   // knee-tears fine-tune
 
 /** Calibration keys of settings.probe (the rest, e.g. on / inScope, are choices that do not belong to a rod). */
 export const PROBE_CAL_KEYS = ['hasTip', 'tipM', 'hookDeg', 'tipRmsMM', 'swingDeg', 'tipSamples', 'hasAxis', 'axis', 'axisErrDeg',
   'twistDeg', 'offAxisMM', 'lenM', 'axisApartMM', 'adjDeg', 'adjMM', 'date', 'axisDate', 'axisBy'];
 /** Calibration keys of settings.calib (the scope rod). */
 export const SCOPE_CAL_KEYS = ['hasTip', 'tipM', 'hasAxis', 'axis', 'tipRmsMM', 'swingDeg', 'tipSamples', 'axisErrDeg', 'twistDeg',
-  'offAxisMM', 'date'];
+  'offAxisMM', 'date', 'adjMM', 'adjDeg'];   // knee-tears fine-tune: + adjMM, adjDeg
 
 const copy = x => JSON.parse(JSON.stringify(x));
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, copy(o[k])]));
@@ -26,11 +27,14 @@ export function scopeFromProbe(p) {
   const e = effective(p);
   return { hasTip: p.hasTip, tipM: r6(e.tip), hasAxis: p.hasAxis, axis: r6(e.axis), tipRmsMM: p.tipRmsMM, swingDeg: p.swingDeg,
     tipSamples: p.tipSamples, axisErrDeg: p.axisErrDeg, twistDeg: p.twistDeg, offAxisMM: p.offAxisMM,
-    date: p.hasTip ? `copied from probe (${p.date || 'no date'})` : '' };
+    date: p.hasTip ? `copied from probe (${p.date || 'no date'})` : '', adjMM: [0, 0, 0], adjDeg: [0, 0] };
 }
 
-/** Probe calibration for a controller whose rod was calibrated as the scope (hook direction kept from before). */
-export function probeFromScope(c, hookDeg = 0) {
+/** Probe calibration for a controller whose rod was calibrated as the scope (hook direction kept from before;
+ *  knee-tears fine-tune: the scope's fine-tune baked in). */
+export function probeFromScope(c0, hookDeg = 0) {
+  const e = applyAdj(c0.tipM, c0.axis, c0.adjMM, c0.hasAxis ? c0.adjDeg : [0, 0]);
+  const c = { ...c0, tipM: r6(e.tip), axis: c0.hasAxis ? r6(e.axis) : c0.axis };
   const lenM = c.hasAxis ? Math.max(0.08, +c.axis.reduce((t, a, i) => t + a * c.tipM[i], 0).toFixed(4)) : 0.15;
   return { hasTip: c.hasTip, tipM: [...c.tipM], hookDeg, tipRmsMM: c.tipRmsMM, swingDeg: c.swingDeg, tipSamples: c.tipSamples,
     hasAxis: c.hasAxis, axis: [...c.axis], axisErrDeg: c.axisErrDeg, twistDeg: c.twistDeg, offAxisMM: c.offAxisMM, lenM,

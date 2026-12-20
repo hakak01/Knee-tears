@@ -28,6 +28,9 @@ export function defaults() {
       tipRmsMM: 0, swingDeg: 0, tipSamples: 0,
       axisErrDeg: 0, twistDeg: 0, offAxisMM: 0,
       date: '',                      // when it was calibrated
+      // knee-tears fine-tune (Rod page "Fine-tune", js/finetune.js): tip shift [x, y, z] mm (grip frame) and axis turn
+      // [tilt, turn] degrees about the tip, on top of the calibration (js/finetunemath.js). New tip / direction calibration zeroes them.
+      adjMM: [0, 0, 0], adjDeg: [0, 0],
     },
     // One Euro smoothing of the right controller pose
     filter: { on: true, minCutoffHz: 1.5, beta: 20 },
@@ -136,7 +139,8 @@ export function defaults() {
     hands: { swap: false, other: null },
     // Same calibration steps as the scope (js/calibration.js): tip pivot, shaft direction (roll in a tube/V-notch, or two
     // touches with the scope tip: js/shaftcal.js), wander test. adjDeg [tilt up, turn right] and adjMM [x, y, z] = fine
-    // adjust by hand on top of the calibration (Probe tab "Adjust"); a new tip / direction calibration zeroes them.
+    // adjust by hand on top of the calibration (knee-tears: Probe page "Fine-tune", js/finetune.js); a new tip / direction
+    // calibration zeroes them.
     probe: { on: true, use: true, hasTip: false, tipM: [0, 0, -0.2], hookDeg: 0, tipRmsMM: 0, swingDeg: 0, tipSamples: 0,
       hasAxis: false, axis: [0, 0, -1], axisErrDeg: 0, twistDeg: 0, offAxisMM: 0, lenM: 0.15, axisApartMM: 0,
       adjDeg: [0, 0], adjMM: [0, 0, 0], date: '', axisDate: '', axisBy: '',   // axisBy 'roll' | 'touches'
