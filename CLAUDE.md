@@ -122,11 +122,15 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   out of scope.hardDist, parts.boneDist / cartilageDist, knee.hardDist; skin + soft hidden; tear _femurCap off). Box stop:
   `freeStop` ctx -> instruments in no hole stop on the knee out of the box (cur.free); main.js zoomSDF scales the stop.
 - Fine-tune (owner request 20 Dec 2026, as the hip simulator; code marked "fine-tune"): `js/finetunemath.js` (Node-tested:
-  basis / adjAxis / applyAdj / adjFrom / stepPose, STEP 1 mm / 0.5° (coarse 5 / 2), LIMIT 50 mm / 45°), `js/finetune.js`
-  (FineTune `ft`: bright copy on the rod's mount, grab = OTHER hand's trigger held (scope: left, left rod: right), thumbstick
-  steps, undo, reset). Menu page `tune` (`menu.openTune(which, back)`) from Rod / Probe / Needle / Outside-in pages. Stored
+  basis / adjAxis / applyAdj / adjFrom / arrows / moveStep / turnStep, MOVES red / green / blue, TURNS red / green, STEP
+  1 mm / 0.5° (coarse 5 / 2), LIMIT 50 mm / 45°), `js/finetune.js` (FineTune `ft`: bright copy on the rod's mount; hip-style
+  arrows at the tip fixed to the rod (red = right, green = up, blue = along, chosen = big); white ring = turn about the tip;
+  rod-hand stick up / down = move along the chosen arrow, rod-hand stick press or B / Y = next arrow; other-hand stick = turn,
+  its stick press or B / Y = next ring; grip held = coarse; grab = OTHER hand's trigger held (scope: left, left rod: right);
+  undo, reset). Menu page `tune` (`menu.openTune(which, back)`) from Rod / Probe / Needle / Outside-in pages. Stored
   as `adjMM` + `adjDeg` in settings.calib and settings.probe (probemath effective / baseOf, rod.apply `rod.untuned`). On the
-  tune page: no probeStick / light post / IO + OI left trigger. hands.js SCOPE_CAL_KEYS + adj.
+  tune page: no probeStick / light post / IO + OI left trigger / left stick press (knee position) / short Y (rod mode) /
+  grip (monitor grab, pull-out handle, IO pull back). hands.js SCOPE_CAL_KEYS + adj.
 - Repair R1 (shared engine; new code marked "repair" in comments): `js/repairmath.js` (Node-tested maths: `analysePass` = needle
   path (knee frame) -> entry / exit, surface upper / lower / edge, crosses the tear, bites each side (mm), angle to the tear,
   capsule exit (soft_cavity wall + 2 mm, approximate), skin exit (R2: env.skinHit, straight on up to 150 mm); `makeStitch` vertical / horizontal / oblique;

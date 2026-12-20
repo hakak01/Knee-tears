@@ -278,14 +278,15 @@ xr.onAButton = () => {
   else if (tab === 'drill') tri.skip(); else if (tab === 'tour') tour.skip();
 };
 xr.onLeftTrigger = () => { if (menu.tab() === 'probe' && !shaft.active()) probeCal.trigger(); };   // probe calibration steps
-xr.onLeftStick = () => { kneePose.next(); };   // next knee position (knee-tears: no buzz)
-xr.onYButton = () => io.cycleRod();             // knee-tears repair R4 / R5: short Y press = next left rod (probe, IO cannula, OI needle, grasper)
+xr.onLeftStick = () => { if (!tuneOn()) kneePose.next(); };   // next knee position (knee-tears: no buzz; fine-tune page: next arrow / ring)
+xr.onYButton = () => { if (!tuneOn()) io.cycleRod(); };   // knee-tears repair R4 / R5: short Y press = next left rod (probe, IO cannula, OI needle, grasper); fine-tune page: next arrow / ring
 // knee-tears pull-out: either grip with its laser on the knee handle takes the knee (left: not while the probe is in a hole or
 // an inside-out needle is out: there the grip is the probe grip / the needle pull-back)
 xr.getTargets = () => pull.targets();
 xr.onSqueeze = (hand, down, s) => {
   if (down && hand === 'left' && (box.cur.probe.id || io.n.locked)) return false;
   if (down && grab && grab.s === s) return false;
+  if (down && tuneOn()) return false;             // knee-tears fine-tune: a grip = coarse steps
   return pull.squeeze(hand, down, s);
 };
 
@@ -322,6 +323,7 @@ function monitorText() {
 // left grip button with the left laser on the monitor: grab it; let go: save
 xr.onLeftSqueeze = (down, s) => {
   if (!down) { if (grab) { grab = null; saveMonitor(); } return; }
+  if (tuneOn()) return;                          // knee-tears fine-tune: a grip = coarse steps, not a monitor grab
   if (!monitor.visible || box.cur.probe.id || io.n.locked || oi.on) return;   // probe in a hole: a squeeze is the probe grip, not a grab (R4: needle out = pull back)
   xr.raycaster.setFromXRController(s.ctrl);
   if (!xr.raycaster.intersectObjects(scope.grabMeshes, false).length) return;
@@ -509,7 +511,7 @@ renderer.setAnimationLoop(time => {
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     // knee-tears repair R4: the IO needle (left trigger = advance, grip = pull back; not on the Probe page: calibration)
-    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab()), grip: xr.leftGripHeld && !pull.heldBy('left'), place: knee.place ? knee.group.matrix : null });
+    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab()), grip: xr.leftGripHeld && !pull.heldBy('left') && menu.tab() !== 'tune', place: knee.place ? knee.group.matrix : null });
     if (io.buzz && S.settings.contact.buzz) xr.pulse('left', io.buzz[0], io.buzz[1]);   // needle tip in the meniscus, moving
     // knee-tears repair R5: outside-in (OI needle in a window / grasper in a portal; left trigger = grasper jaws)
     oiwin.update(t); oiwin.draw(menu.tab() === 'oi' || leftRod() === 'oi');

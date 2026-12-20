@@ -1,9 +1,9 @@
 // knee-tears fine-tune (owner request 20 Dec 2026): the maths of js/finetunemath.js + its use by the probe (probemath
 // effective) and the hand swap (hands.js). No npm install needed. Run from the repo root:  node tests/finetune.test.mjs
-// Checks: no fine-tune = the calibration exactly; adjFrom reads back any applied fine-tune; each step row moves the rod the
-// right way by 1 mm / 0.5° (coarse 5 mm / 2°), the "hand end" rows keep the tip; a rod pointing along the screen direction is
-// refused; limits; the probe uses the same fine-tune; the hand swap bakes the fine-tune in and brings it back.
-import { STEP, LIMIT, ROWS, basis, adjAxis, applyAdj, adjFrom, adjSize, stepPose } from '../js/finetunemath.js';
+// Checks: no fine-tune = the calibration exactly; adjFrom reads back any applied fine-tune; hip style arrows (red = right,
+// green = up, blue = along the rod) at right angles; a move step = 1 mm (coarse 5 mm) along the arrow; a turn step keeps the
+// tip and turns 0.5° (coarse 2°) the right way round the ring; limits; the probe uses the same fine-tune; the hand swap bakes the fine-tune in and brings it back.
+import { STEP, LIMIT, MOVES, TURNS, basis, adjAxis, applyAdj, adjFrom, adjSize, arrows, moveStep, turnStep } from '../js/finetunemath.js';
 import { effective, baseOf } from '../js/probemath.js';
 import { swapHands, scopeFromProbe, probeFromScope } from '../js/hands.js';
 
@@ -40,29 +40,30 @@ ok(Math.abs(len(big.adjMM) - LIMIT.mm) < 0.01 && big.adjDeg[0] === LIMIT.deg, `l
 const z = adjSize([3, 4, 0], [0, 0]);
 ok(Math.abs(z.mm - 5) < 1e-12 && z.deg < 1e-6 && Math.abs(adjSize([0, 0, 0], [3, 4]).deg - deg(adjAxis([0, 0, -1], [3, 4]), [0, 0, -1])) < 1e-9, 'adjSize: 5 mm shift, angle of the turn');
 
-// ---- 3. steps (screen up / right given in the grip frame; head looking along the rod, a little from the right)
-const view = { up: unit([0.05, 1, -0.2]), right: unit([1, -0.02, 0.1]) };
-const t1 = stepPose(tip0, d0, 'along', 1, false, view);
-ok(near(sub(t1.tip, tip0), d0.map(x => x * 0.001), 1e-12) && near(t1.axis, d0, 1e-12), 'along +: tip 1 mm further out along the rod, same direction');
-const t2 = stepPose(tip0, d0, 'up', -1, true, view);
-ok(near(sub(t2.tip, tip0), view.up.map(x => -x * 0.005), 1e-12), 'up − coarse: tip 5 mm down the screen');
-const t3 = stepPose(tip0, d0, 'right', 1, false, view);
-ok(near(sub(t3.tip, tip0), view.right.map(x => x * 0.001), 1e-12), 'right +: tip 1 mm right on the screen');
-for (const [row, v] of [['endUp', view.up], ['endRight', view.right]]) {
-  const t = stepPose(tip0, d0, row, 1, false, view), L = 0.15;
-  const end0 = tip0.map((x, i) => x - L * d0[i]), end1 = t.tip.map((x, i) => x - L * t.axis[i]);
-  ok(near(t.tip, tip0) && Math.abs(deg(t.axis, d0) - STEP.deg) < 1e-9 && dot(sub(end1, end0), v) > 0,
-    `${row} +: tip kept, rod turned ${STEP.deg}°, hand end moved the + way`);
+// ---- 3. hip style arrows and steps
+const A = arrows(d0);
+ok(near(A.blue, d0, 1e-12) && Math.abs(dot(A.red, A.green)) < 1e-12 && Math.abs(dot(A.red, A.blue)) < 1e-12 && Math.abs(dot(A.green, A.blue)) < 1e-12,
+  'arrows: blue along the rod (out), red / green at right angles');
+ok(A.red[0] > 0.9 && A.green[1] > 0.9, 'arrows: rod pointing forward -> red = right, green = up (grip frame)');
+for (const id of MOVES) {
+  const t = moveStep(tip0, d0, id, 1, false), tc = moveStep(tip0, d0, id, -1, true);
+  ok(near(sub(t.tip, tip0), A[id].map(x => x * 0.001), 1e-12) && near(t.axis, d0, 1e-12) && near(sub(tc.tip, tip0), A[id].map(x => -x * 0.005), 1e-12),
+    `move ${id}: + = 1 mm the way the arrow points, coarse − = 5 mm back, direction kept`);
 }
-const tc = stepPose(tip0, d0, 'endRight', -1, true, view);
+for (const [ring, way] of [['red', A.green], ['green', A.red]]) {
+  const t = turnStep(tip0, d0, ring, 1, false), L = 0.15;
+  const end0 = tip0.map((x, i) => x - L * d0[i]), end1 = t.tip.map((x, i) => x - L * t.axis[i]);
+  ok(near(t.tip, tip0) && Math.abs(deg(t.axis, d0) - STEP.deg) < 1e-9 && dot(sub(end1, end0), way) > 0 && Math.abs(dot(t.axis, A[ring])) < 1e-12,
+    `turn ${ring} ring +: tip kept, rod turned ${STEP.deg}° about the ${ring} arrow, hand end moved toward ${ring === 'red' ? 'green (up)' : 'red (right)'}`);
+}
+const tc = turnStep(tip0, d0, 'green', -1, true);
 ok(Math.abs(deg(tc.axis, d0) - STEP.coarseDeg) < 1e-9, `coarse turn = ${STEP.coarseDeg}°`);
-const along = stepPose(tip0, d0, 'endUp', 1, false, { up: d0, right: view.right });
-ok(!along.ok && near(along.axis, d0, 1e-12), 'rod pointing along screen up: "hand end up" refused, nothing changed');
-ok(ROWS.length === 5 && ROWS.every(r => stepPose(tip0, d0, r, 1, false, view).ok), '5 rows, all work');
+ok(MOVES.length === 3 && TURNS.length === 2, '3 arrows, 2 rings');
+ok(near(arrows([0, 1, 0]).blue, [0, 1, 0]) && Math.abs(dot(arrows([0, 1, 0]).red, [0, 1, 0])) < 1e-12, 'a rod along grip up still gets arrows');
 // steps add up through adjFrom (as the app does: step -> adjFrom -> applyAdj -> step ...)
 let a = { adjMM: [0, 0, 0], adjDeg: [0, 0] };
-for (let k = 0; k < 4; k++) { const n = applyAdj(tip0, d0, a.adjMM, a.adjDeg), s = stepPose(n.tip, n.axis, 'endUp', 1, false, view); a = adjFrom(tip0, d0, s.tip, s.axis); }
-for (let k = 0; k < 3; k++) { const n = applyAdj(tip0, d0, a.adjMM, a.adjDeg), s = stepPose(n.tip, n.axis, 'right', 1, false, view); a = adjFrom(tip0, d0, s.tip, s.axis); }
+for (let k = 0; k < 4; k++) { const n = applyAdj(tip0, d0, a.adjMM, a.adjDeg), s = turnStep(n.tip, n.axis, 'red', 1, false); a = adjFrom(tip0, d0, s.tip, s.axis); }
+for (let k = 0; k < 3; k++) { const n = applyAdj(tip0, d0, a.adjMM, a.adjDeg), s = moveStep(n.tip, n.axis, 'red', 1, false); a = adjFrom(tip0, d0, s.tip, s.axis); }
 const fin = applyAdj(tip0, d0, a.adjMM, a.adjDeg);
 ok(Math.abs(deg(fin.axis, d0) - 2) < 0.02 && Math.abs(len(sub(fin.tip, tip0)) * 1000 - 3) < 0.02, `4 turn steps + 3 move steps = ${deg(fin.axis, d0).toFixed(2)}° and ${(len(sub(fin.tip, tip0)) * 1000).toFixed(2)} mm`);
 

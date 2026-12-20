@@ -307,9 +307,24 @@
   hand, IO trigger off, layout). phase1, phase3, v4, vr4, vr5 pass (vr4 once failed on timing, passed on a re-run and
   without the change).
 
+### Fine-tune made like the hip simulator (owner request 20 Dec 2026: "arrows in 3 dimensions + the stick button")
+- The 5 head-based rows are gone. Now, as the hip's toolcal.js: three coloured arrows at the rod tip, fixed to the rod as held
+  (they turn with the hand): red = right of the rod, green = up, blue = along the rod (out). The chosen arrow is big (45 mm),
+  the others small (25 mm). A white ring at the tip = the chosen turn: red ring = tilt (hand end up / down), green ring =
+  swing (hand end left / right); a yellow arrow at the hand end shows which way "+" turns it.
+- Sticks: ROD hand (scope: right; left rod: left) stick up / down = tip 1 mm along the chosen arrow (up = the way it
+  points); ROD-hand stick press or B / Y = next arrow (red -> green -> blue). OTHER hand stick up / down = turn 0.5° about
+  the tip round the ring; its stick press or B / Y = next ring. Hold a grip while stepping = 5 mm / 2°. Grab (other hand's
+  trigger) unchanged. Panel: arrow / ring buttons in their colours with − / +.
+- On the Fine-tune page: left stick press does not change the knee position, short Y does not change the left rod, grips do
+  not grab the monitor / pull-out handle / pull back an IO needle.
+- Tests: tests/finetune.test.mjs (arrows, move / turn steps) and tests/vtune.test.cjs (buttons, stick press, B, Y, grip =
+  coarse, stick up on each hand, knee / rod mode unchanged, grab) pass; vpull, vr5 pass. vr4 fails here the same way on
+  the code before this change (slow emulator, ~10 FPS: timing), so not caused by it.
+
 ## Next
-- Owner: try Fine-tune on the Quest: scope and probe, grab with the other hand and the steps. Tell me: is the grab
-  easy (or should it be the grip button)? step sizes right? "Up / down" as you see it OK?
+- Owner: try Fine-tune on the Quest (now hip style): scope and probe; arrows, stick press / B / Y to change arrow or ring,
+  sticks to step, grip = coarse, grab with the other hand. Tell me: arrows easy to see? step sizes right?
 - Owner: test the pull-out on the Quest: grab the handle with each hand, zoom with both, scope + probe on the knee in the
   air, tibia part. Tell me: handle place / size OK? 10 cm "goes home" distance OK? FPS while it is out (zoomed).
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,

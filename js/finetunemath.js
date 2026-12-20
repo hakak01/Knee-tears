@@ -19,9 +19,12 @@ const perp = (v, d) => sub(v, mul(d, dot(v, d)));   // v without its part along 
 /** Step sizes: fine 1 mm / 0.5°, coarse 5 mm / 2° (as the hip simulator). Limits keep a bad drag from running away. */
 export const STEP = { mm: 1, deg: 0.5, coarseMM: 5, coarseDeg: 2 };
 export const LIMIT = { mm: 50, deg: 45 };
-/** The rows of the Fine-tune page. along = tip further out (+) / back; up, right = as seen from the head now;
- *  endUp, endRight = the hand end of the rod moves up / right (+), the rod turns about its tip. */
-export const ROWS = ['along', 'up', 'right', 'endUp', 'endRight'];
+/** knee-tears fine-tune, hip style (owner request 20 Dec 2026): three coloured arrows at the rod tip, fixed to the rod as held
+ *  (they turn with the hand): red = right of the rod, green = up (at right angles to the rod), blue = along the rod, out past
+ *  the tip. The rod-hand stick moves the tip along the bright arrow; the other hand's stick turns the rod about its tip, round
+ *  the white ring: red ring = hand end up / down (tilt), green ring = hand end left / right (swing). */
+export const MOVES = ['red', 'green', 'blue'];
+export const TURNS = ['red', 'green'];
 
 /** Right / up unit vectors at right angles to the calibrated axis d0 (grip frame: +y up, -z forward). */
 export function basis(d0) {
@@ -61,21 +64,24 @@ export function adjSize(adjMM = [0, 0, 0], adjDeg = [0, 0]) {
   return { mm: norm(adjMM), deg: Math.acos(Math.max(-1, Math.min(1, -a[2]))) / DEG };
 }
 
-/**
- * One step of a row. tip / axis = the rod now (grip frame, m / unit); sign +1 / -1; view = { up, right } = the head's screen
- * up / right in the grip frame (unit). Returns { tip, axis, ok } (ok false: the rod points along that screen direction,
- * so the hand end cannot go that way: nothing changed).
- */
-export function stepPose(tip, axis, row, sign, coarse, view) {
-  const mm = (coarse ? STEP.coarseMM : STEP.mm) * sign / 1000, a = (coarse ? STEP.coarseDeg : STEP.deg) * sign * DEG;
-  const d = unit(axis);
-  if (row === 'along') return { tip: add(tip, mul(d, mm)), axis: d, ok: true };
-  if (row === 'up' || row === 'right') return { tip: add(tip, mul(unit(view[row]), mm)), axis: d, ok: true };
-  if (row === 'endUp' || row === 'endRight') {
-    const p = perp(view[row === 'endUp' ? 'up' : 'right'], d);
-    if (norm(p) < 0.2) return { tip: [...tip], axis: d, ok: false };
-    // the hand end (tip - L·axis) moves along +p: the axis turns toward -p, about the tip
-    return { tip: [...tip], axis: unit(sub(mul(d, Math.cos(a)), mul(unit(p), Math.sin(a)))), ok: true };
-  }
-  return { tip: [...tip], axis: d, ok: false };
+/** The three arrows of a rod (grip frame, unit): red = right, green = up, blue = along the rod (out past the tip). */
+export function arrows(axis) {
+  const { d, r, u } = basis(axis);
+  return { red: r, green: u, blue: d };
+}
+
+/** One move step: the tip 1 mm (coarse 5 mm) along an arrow (sign +1 = the way it points, -1 = back). Direction kept. */
+export function moveStep(tip, axis, arrow, sign, coarse) {
+  const mm = (coarse ? STEP.coarseMM : STEP.mm) * sign / 1000, d = unit(axis), v = arrows(d)[arrow];
+  return v ? { tip: add(tip, mul(v, mm)), axis: d } : { tip: [...tip], axis: d };
+}
+
+/** One turn step about the tip, 0.5° (coarse 2°) round a ring. sign +1: red ring = the hand end goes UP (toward green),
+ *  green ring = the hand end goes RIGHT (toward red). The tip stays where it is. */
+export function turnStep(tip, axis, ring, sign, coarse) {
+  const a = (coarse ? STEP.coarseDeg : STEP.deg) * sign * DEG, d = unit(axis), A = arrows(d);
+  const p = ring === 'red' ? A.green : ring === 'green' ? A.red : null;
+  if (!p) return { tip: [...tip], axis: d };
+  // the hand end (tip - L·axis) moves along +p: the axis turns toward -p
+  return { tip: [...tip], axis: unit(sub(mul(d, Math.cos(a)), mul(p, Math.sin(a)))) };
 }
