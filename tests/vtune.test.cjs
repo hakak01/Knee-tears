@@ -1,8 +1,10 @@
 // knee-tears browser test (IWER Quest emulator): fine-tune the virtual rods on the real rods (owner request 20 Dec 2026,
 // js/finetune.js, like the hip simulator's "Fine-tune tool").
 // 1. Rod page "Fine-tune the scope" opens the Fine-tune page (Rod tab lit); the bright copy sits on the scope tip.
-// 2. Buttons: "+ out" = tip 1 mm further along the rod; "Hand end ▲" = tip kept, rod turned 0.5°; coarse = 5 mm; Undo; Reset.
-// 3. Thumbstick up on the ▶ row = one step; the knee flexion does not change (stick is the fine-tune's on this page).
+// 2. Buttons (hip style): Blue arrow + = tip 1 mm further along the rod; Red ring + = tip kept, rod turned 0.5° (hand end up);
+//    coarse = 5 mm; Undo; Reset. The red / green / blue arrows and the white ring are drawn at the tip.
+// 3. Sticks: RIGHT (scope hand) stick press / B = next arrow, stick up = 1 mm along it; LEFT stick press / Y = next ring, stick
+//    up = 0.5° turn; grip held = coarse. The knee flexion / position and the left rod mode do not change on this page.
 // 4. GRAB: left trigger held (laser off the panel) + left hand moved 20 mm: the scope moves 20 mm with it; let go = kept, saved.
 // 5. Probe page "Fine-tune": the left rod; grab with the RIGHT trigger; the probe tip moves; the IO / OI needle trigger is off.
 // 6. Leaving the page hides the bright copy; a new tip calibration clears the shift (calibration.js).
@@ -80,31 +82,64 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   if (SHOTS) { await page.evaluate(() => __app.menu.panel.draw()); const png = await page.evaluate(() => __app.menu.panel.canvas.toDataURL('image/png')); fs.writeFileSync(path.join(SHOTS, 'vtune-page.png'), Buffer.from(png.split(',')[1], 'base64')); }
 
   // ---- 2. buttons
+  const btnAt = (re, k = 0) => page.evaluate(([src, k]) => __app.menu.pages.tune.filter(i => i.type === 'button' && new RegExp(src).test(__lab(i)))[k].onPress(), [re, k]);
   let t0 = await page.evaluate(() => __tipW()), dir0 = await page.evaluate(() => __dirW());
-  await page.evaluate(() => __btn('tune', /^\+ out$/).onPress()); await sleep(250);
+  await btnAt('Blue: along'); await btnAt('^\\+$', 0); await sleep(250);
   let t1 = await page.evaluate(() => __tipW()), dir1 = await page.evaluate(() => __dirW());
-  const mv = [0, 1, 2].map(i => (t1[i] - t0[i]) * 1000), along = mv.reduce((s, x, i) => s + x * dir0[i], 0);
-  ok(Math.abs(d3(t0, t1) * 1000 - 1) < 0.02 && Math.abs(along - 1) < 0.02 && ang(dir0, dir1) < 0.01, `"+ out": scope tip 1 mm further along the rod (${along.toFixed(2)} mm), same direction`);
-  await page.evaluate(() => { __app.ft.setRow('endUp'); __app.menu.pages.tune.filter(i => i.type === 'button' && __lab(i) === '▲ up')[1].onPress(); }); await sleep(250);
+  const along = [0, 1, 2].map(i => (t1[i] - t0[i]) * 1000).reduce((s, x, i) => s + x * dir0[i], 0);
+  ok(Math.abs(d3(t0, t1) * 1000 - 1) < 0.02 && Math.abs(along - 1) < 0.02 && ang(dir0, dir1) < 0.01, `Blue arrow "+": scope tip 1 mm further along the rod (${along.toFixed(2)} mm), same direction`);
+  const vis = await page.evaluate(() => { const f = __app.ft; return { arrows: ['red', 'green', 'blue'].every(k => f.arrows[k].visible && f.arrows[k].parent === f.group), ring: f.ring.visible, mv: f.mv, len: f.arrows.blue.line.scale.y > f.arrows.red.line.scale.y }; });
+  ok(vis.arrows && vis.ring && vis.mv === 'blue' && vis.len, 'red / green / blue arrows + white ring at the tip; the chosen (blue) arrow is the big one');
+  if (SHOTS) {   // a look at the arrows from 12 cm above / right of the scope tip
+    const keep = await page.evaluate(() => { const T = __app.THREE, tip = new T.Vector3(...__tipW()), e = tip.clone().add(new T.Vector3(0.08, 0.09, 0.08));
+      const m = new T.Matrix4().lookAt(e, tip, new T.Vector3(0, 1, 0)), q = new T.Quaternion().setFromRotationMatrix(m), P = __dev.position, Q = __dev.quaternion, k = { p: [P.x, P.y, P.z], q: [Q.x, Q.y, Q.z, Q.w] };
+      __dev.position.set(e.x, e.y, e.z); __dev.quaternion.set(q.x, q.y, q.z, q.w); return k; });
+    await sleep(500); await page.screenshot({ path: path.join(SHOTS, 'vtune-arrows.png') });
+    await page.evaluate(k => { __dev.position.set(...k.p); __dev.quaternion.set(...k.q); }, keep); await sleep(200);
+  }
+  await btnAt('Red ring'); await btnAt('^\\+$', 1); await sleep(250);
   let t2 = await page.evaluate(() => __tipW()), dir2 = await page.evaluate(() => __dirW());
-  ok(d3(t1, t2) < 1e-5 && Math.abs(ang(dir1, dir2) - 0.5) < 0.02 && dir2[1] < dir1[1], `"Hand end ▲": tip kept, rod turned ${ang(dir1, dir2).toFixed(2)}°, tip direction lower (hand end up)`);
-  await page.evaluate(() => { __btn('tune', /Step 1 mm/).onPress(); __btn('tune', /^\+ out$/).onPress(); }); await sleep(250);
+  ok(d3(t1, t2) < 1e-5 && Math.abs(ang(dir1, dir2) - 0.5) < 0.02 && dir2[1] < dir1[1], `Red ring "+": tip kept, rod turned ${ang(dir1, dir2).toFixed(2)}°, tip direction lower (hand end up)`);
+  await page.evaluate(() => __btn('tune', /Step 1 mm/).onPress()); await btnAt('^\\+$', 0); await sleep(250);
   let t3 = await page.evaluate(() => __tipW());
-  ok(Math.abs(d3(t2, t3) * 1000 - 5) < 0.05, `coarse "+ out": ${(d3(t2, t3) * 1000).toFixed(2)} mm`);
+  ok(Math.abs(d3(t2, t3) * 1000 - 5) < 0.05, `coarse "+": ${(d3(t2, t3) * 1000).toFixed(2)} mm`);
   await page.evaluate(() => { __btn('tune', /Step 5 mm/).onPress(); __btn('tune', /^Undo$/).onPress(); }); await sleep(250);
   ok(d3(await page.evaluate(() => __tipW()), t2) < 1e-5, 'Undo: back one step');
   const sum = await page.evaluate(() => __app.ft.summary());
   ok(/tip moved 1\.0 mm, rod turned 0\.5°/.test(sum), `summary: "${sum}"`);
 
-  // ---- 3. thumbstick on the ▶ row; flexion untouched
-  const flex0 = await page.evaluate(() => __app.settings.box.pose.flexDeg);
-  await page.evaluate(() => __app.ft.setRow('right'));
+  // ---- 3. sticks (hip style)
+  const pose0 = await page.evaluate(() => ({ flex: __app.settings.box.pose.flexDeg, id: __app.settings.box.pose.id, rod: __app.settings.repair.rod }));
+  const press = async (h, b) => { await page.evaluate(([h, b]) => __dev.controllers[h].updateButtonValue(b, 1), [h, b]); await sleep(200); await page.evaluate(([h, b]) => __dev.controllers[h].updateButtonValue(b, 0), [h, b]); await sleep(200); };
+  const stickUp = async h => { await page.evaluate(h => __dev.controllers[h].updateAxes('thumbstick', 0, -1), h); await sleep(250); await page.evaluate(h => __dev.controllers[h].updateAxes('thumbstick', 0, 0), h); await sleep(250); };
+  await press('right', 'thumbstick');
+  const mv1 = await page.evaluate(() => __app.ft.mv);
+  await press('right', 'b-button');
+  const mv2 = await page.evaluate(() => __app.ft.mv);
+  ok(mv1 === 'red' && mv2 === 'green', `right stick press: blue -> ${mv1}; B: -> ${mv2}`);
   t0 = await page.evaluate(() => __tipW());
-  await page.evaluate(() => __dev.controllers.left.updateAxes('thumbstick', 0, -1)); await sleep(250);
-  await page.evaluate(() => __dev.controllers.left.updateAxes('thumbstick', 0, 0)); await sleep(250);
+  await stickUp('right');
   t1 = await page.evaluate(() => __tipW());
-  const flex1 = await page.evaluate(() => __app.settings.box.pose.flexDeg);
-  ok(Math.abs(d3(t0, t1) * 1000 - 1) < 0.05 && flex1 === flex0, `left thumbstick up on "Left / right": one 1 mm step (${(d3(t0, t1) * 1000).toFixed(2)} mm), flexion unchanged`);
+  const gW = await page.evaluate(() => { const T = __app.THREE, f = __app.ft; f.group.updateMatrixWorld(true); const q = f.arrows.green.getWorldQuaternion(new T.Quaternion()); return new T.Vector3(0, 1, 0).applyQuaternion(q).toArray(); });
+  const dm = [0, 1, 2].map(i => (t1[i] - t0[i]) * 1000);
+  ok(Math.abs(Math.hypot(...dm) - 1) < 0.05 && dm.reduce((s, x, i) => s + x * gW[i], 0) > 0.98, `right stick up: tip 1 mm along the green arrow (${dm.map(x => x.toFixed(2)).join(', ')} mm)`);
+  await page.evaluate(() => __dev.controllers.right.updateButtonValue('squeeze', 1)); await sleep(150);
+  t0 = await page.evaluate(() => __tipW());
+  await stickUp('right');
+  t1 = await page.evaluate(() => __tipW());
+  await page.evaluate(() => __dev.controllers.right.updateButtonValue('squeeze', 0)); await sleep(150);
+  ok(Math.abs(d3(t0, t1) * 1000 - 5) < 0.05, `grip held + stick up: coarse ${(d3(t0, t1) * 1000).toFixed(2)} mm`);
+  await press('left', 'thumbstick');
+  const tr1 = await page.evaluate(() => __app.ft.tr);
+  await press('left', 'y-button');
+  const tr2 = await page.evaluate(() => __app.ft.tr);
+  ok(tr1 === 'green' && tr2 === 'red', `left stick press: red ring -> ${tr1}; Y: -> ${tr2}`);
+  t0 = await page.evaluate(() => __tipW()); dir0 = await page.evaluate(() => __dirW());
+  await stickUp('left');
+  t1 = await page.evaluate(() => __tipW()); dir1 = await page.evaluate(() => __dirW());
+  ok(d3(t0, t1) < 1e-5 && Math.abs(ang(dir0, dir1) - 0.5) < 0.02, `left stick up: tip kept, rod turned ${ang(dir0, dir1).toFixed(2)}°`);
+  const pose1 = await page.evaluate(() => ({ flex: __app.settings.box.pose.flexDeg, id: __app.settings.box.pose.id, rod: __app.settings.repair.rod }));
+  ok(JSON.stringify(pose0) === JSON.stringify(pose1), `knee flexion / position and left rod mode unchanged by the sticks, stick press and Y (${JSON.stringify(pose1)})`);
 
   // ---- 4. grab with the left trigger, move the left hand 20 mm right
   t0 = await page.evaluate(() => __tipW());
@@ -129,9 +164,9 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const r5 = await page.evaluate(() => ({ which: __app.ft.which, onMount: __app.ft.group.parent === __app.probeMount, lit: __app.menu.pages.tune.find(i => i.type === 'button' && __lab(i) === 'Probe').active() }));
   ok(r5.which === 'probe' && r5.onMount && r5.lit, 'Probe page "Fine-tune": left rod chosen, bright copy on the probe, Probe tab lit');
   let p0 = await page.evaluate(() => __ptipW());
-  await page.evaluate(() => { __app.ft.setRow('along'); __btn('tune', /^\+ out$/).onPress(); }); await sleep(300);
+  await page.evaluate(() => __app.ft.setMove('blue')); await btnAt('^\\+$', 0); await sleep(300);
   let p1 = await page.evaluate(() => __ptipW());
-  ok(Math.abs(d3(p0, p1) * 1000 - 1) < 0.05, `probe "+ out": ${(d3(p0, p1) * 1000).toFixed(2)} mm`);
+  ok(Math.abs(d3(p0, p1) * 1000 - 1) < 0.05, `probe Blue "+": ${(d3(p0, p1) * 1000).toFixed(2)} mm`);
   p0 = p1;
   await page.evaluate(() => __dev.controllers.right.updateButtonValue('trigger', 1)); await sleep(300);
   await page.evaluate(() => { const p = __dev.controllers.right.position; p.set(p.x, p.y + 0.01, p.z); }); await sleep(400);

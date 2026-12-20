@@ -15,8 +15,8 @@
 // sequence (Feed suture / Feed loop / Pull loop / Tie over capsule), live needle text, Rodeo 2000 hints, the 4 foam windows
 // (calibrate: 4 scope-tip corner touches, right trigger; A = cancel).
 // knee-tears fine-tune (owner request 20 Dec 2026): + a "Fine-tune" page (js/finetune.js), opened from the Rod page (scope) or
-// the Probe / Needle / Outside-in pages (left rod); the Rod or Probe tab stays lit. Rows with − / + steps, step size, Undo,
-// Reset, and the grab hint (other hand's trigger).
+// the Probe / Needle / Outside-in pages (left rod); the Rod or Probe tab stays lit. Hip style: pick an arrow (red / green /
+// blue) or a ring (red / green) with − / + steps, step size, Undo, Reset, and the stick / grab hints.
 // Buttons on a page call the app (main.js passes `a`). Right trigger / A act on the page shown (main.js); the LEFT trigger
 // records the probe calibration on the Probe page.
 import { Panel } from './panel.js';
@@ -35,8 +35,8 @@ import { STEPS as DSTEPS } from './dangermath.js';
 import { SKIN_LOOKS, SKIN_LOOK_NAME, TONE_NAME } from './skin.js';
 import { ROD_MODES, ROD_READY, ZONES, ZONE_IDS } from './insidemath.js';   // repair R4
 import { WIN_IDS, WIN_NAME, hint, STEP_ROD } from './outsidemath.js';       // repair R5
-import { ROWS } from './finetunemath.js';                                    // knee-tears fine-tune
-import { ROW_LABEL, ROW_BTN } from './finetune.js';
+import { MOVES, TURNS } from './finetunemath.js';                            // knee-tears fine-tune (hip style arrows)
+import { MOVE_LABEL, TURN_LABEL } from './finetune.js';
 
 const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
@@ -401,29 +401,33 @@ export function createMenu(a) {
   const ft = a.ft;
   let tuneBack = 'rod';
   function openTune(which, back) { ft.select(which); tuneBack = back; setTab('tune'); }
-  const grabHand = () => (ft.which === 'scope' ? 'LEFT' : 'RIGHT');
+  // hip style: pick an arrow (red / green / blue) and step along it; pick a ring (red / green) and turn about the tip
+  const BG = { red: ['#c03030', '#4a2626'], green: ['#2a9a3a', '#24402a'], blue: ['#2f62c0', '#24304a'] };
+  const tuneBg = (id, on) => () => BG[id][on() ? 0 : 1];
   const tunePage = [
     T(20, 84, 400, 40, () => ft.title(), { size: 30, weight: 700, color: '#ffffff' }),
     B(430, 82, 150, 44, '◂ Back', () => setTab(tuneBack), { size: 20 }),
     B(20, 134, 275, 50, 'Scope (RIGHT rod)', () => ft.select('scope'), { active: () => ft.which === 'scope', size: 20 }),
     B(305, 134, 275, 50, 'Probe / needle (LEFT rod)', () => ft.select('probe'), { active: () => ft.which === 'probe', size: 19 }),
-    T(20, 192, 560, 112, () => `Hold the real rod still, in view, out of the box holes. The bright copy = the virtual rod.\n` +
-      `GRAB: hold the ${grabHand()} TRIGGER and move that hand: the bright rod moves with it. Lay it on the real rod, let go = keep.\n` +
-      'STEPS: − / + below, or thumbstick up / down on the ▶ row.', { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
-    ...ROWS.flatMap((id, i) => {
-      const y = 310 + i * 56;
-      return [
-        B(20, y, 300, 50, () => `${ft.row === id ? '▶ ' : '   '}${ROW_LABEL[id]}`, () => ft.setRow(id), { align: 'left', active: () => ft.row === id, size: 19 }),
-        B(330, y, 120, 50, ROW_BTN[id][0], () => ft.step(id, -1), { size: 19 }),
-        B(460, y, 120, 50, ROW_BTN[id][1], () => ft.step(id, +1), { size: 19 }),
-      ];
-    }),
-    B(20, 594, 180, 52, () => ft.stepText(), () => ft.toggleCoarse(), { active: () => ft.coarse, size: 19 }),
-    B(210, 594, 180, 52, 'Undo', () => ft.undoLast(), { disabled: () => !ft.undo.length, size: 21 }),
-    B(400, 594, 180, 52, 'Reset to calib.', () => ft.reset(), { size: 20 }),
-    T(20, 656, 560, 56, () => ft.summary(), { size: 19, wrap: true, color: COLORS.good, lineHeight: 24 }),
-    T(20, 714, 560, 56, () => ft.msg, { size: 18, wrap: true, color: '#ffe08a', lineHeight: 22 }),
-    T(20, 774, 560, 96, () => `Up / down / left / right = as you see it now. "Hand end" rows turn the rod about its tip. ` +
+    T(20, 192, 560, 164, () => 'Hold the real rod still, in view, out of the box holes. The bright copy = the virtual rod.\n' + ft.help(),
+      { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
+    T(20, 360, 560, 28, 'MOVE the tip along the bright arrow:', { size: 19, color: '#ffffff' }),
+    ...MOVES.map((id, i) => B(20 + i * 145, 390, 140, 50, () => `${ft.mv === id ? '▶ ' : ''}${MOVE_LABEL[id]}`, () => ft.setMove(id),
+      { color: tuneBg(id, () => ft.mv === id), size: 18 })),
+    B(455, 390, 60, 50, '−', () => ft.move(-1), { size: 26 }),
+    B(520, 390, 60, 50, '+', () => ft.move(+1), { size: 26 }),
+    T(20, 450, 560, 28, () => `TURN about the tip, round the white ring (+ = hand end ${ft.tr === 'red' ? 'up' : 'right'}):`, { size: 19, color: '#ffffff' }),
+    ...TURNS.map((id, i) => B(20 + i * 215, 480, 210, 50, () => `${ft.tr === id ? '▶ ' : ''}${TURN_LABEL[id]}`, () => ft.setTurn(id),
+      { color: tuneBg(id, () => ft.tr === id), size: 18 })),
+    B(455, 480, 60, 50, '−', () => ft.turn(-1), { size: 26 }),
+    B(520, 480, 60, 50, '+', () => ft.turn(+1), { size: 26 }),
+    B(20, 546, 180, 52, () => ft.stepText(), () => ft.toggleCoarse(), { active: () => ft.coarse, size: 19 }),
+    B(210, 546, 180, 52, 'Undo', () => ft.undoLast(), { disabled: () => !ft.undo.length, size: 21 }),
+    B(400, 546, 180, 52, 'Reset to calib.', () => ft.reset(), { size: 20 }),
+    T(20, 608, 560, 52, () => ft.summary(), { size: 19, wrap: true, color: COLORS.good, lineHeight: 24 }),
+    T(20, 662, 560, 52, () => ft.msg, { size: 18, wrap: true, color: '#ffe08a', lineHeight: 22 }),
+    T(20, 718, 560, 120, () => 'The arrows sit on the rod tip and turn with your hand: red = right of the rod, green = up, blue = along ' +
+      'the rod (out). The yellow arrow at the hand end shows which way "+" turns it. ' +
       (ft.which === 'probe' ? 'One fine-tune for the left rod: probe, IO cannula, OI needle and grasper. ' : '') +
       'A new tip calibration clears the shift, a new direction calibration clears the turn.', { size: 16, wrap: true, color: '#8fb0b8', lineHeight: 20 }),
   ];
