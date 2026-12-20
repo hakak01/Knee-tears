@@ -3,6 +3,7 @@
 // shaftFromTouches) or, if not measured, guessed as grip point -> tip. The last HOOK_LEN_M is bent 90° (the hook).
 // hookDeg turns the hook about the shaft (0 = points down in the grip frame).
 import { eigSym3 } from './calibmath.js';
+import { applyAdj } from './finetunemath.js';   // knee-tears fine-tune
 export const HOOK_LEN_M = 0.005;     // hook leg of a real arthroscopic probe: about 3–5 mm
 export const SHAFT_D_M = 0.003;      // shaft diameter 3 mm
 export const TIP_R_M = 0.0007;       // hook tip radius
@@ -137,9 +138,14 @@ export function tipShift(rows) {
 }
 
 /** The probe as used (grip frame): calibrated tip + fine shift; shaft direction (measured, else grip point -> tip)
- *  turned by the fine angles about the tip; lenM = drawn shaft length. p = settings.probe. */
+ *  turned by the fine angles about the tip; lenM = drawn shaft length. p = settings.probe.
+ *  knee-tears fine-tune: the angles are js/finetunemath.js adjAxis (tilt / turn in the basis of the calibrated shaft). */
 export function effective(p) {
-  const tip = p.tipM.map((x, i) => x + p.adjMM[i] / 1000);
-  const d0 = p.hasAxis ? unit(p.axis) : Math.hypot(...p.tipM) < 1e-6 ? [0, 0, -1] : unit(p.tipM);
-  return { tip, axis: unit(tiltTurn(d0, p.adjDeg[0], p.adjDeg[1])), lenM: p.hasAxis ? p.lenM : Math.max(0.05, Math.hypot(...p.tipM)) };
+  const b = baseOf(p), e = applyAdj(b.tip, b.dir, p.adjMM, p.adjDeg);
+  return { tip: e.tip, axis: e.axis, lenM: p.hasAxis ? p.lenM : Math.max(0.05, Math.hypot(...p.tipM)) };
+}
+
+/** knee-tears fine-tune: the left rod BEFORE the fine-tune (grip frame): calibrated tip + shaft direction. */
+export function baseOf(p) {
+  return { tip: [...p.tipM], dir: p.hasAxis ? unit(p.axis) : Math.hypot(...p.tipM) < 1e-6 ? [0, 0, -1] : unit(p.tipM) };
 }

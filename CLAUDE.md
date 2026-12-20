@@ -121,6 +121,12 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   "Pull out"). Tibia: knee.group = the pulled tibia part, femur side drawn at D = M⁻¹·home (knee.away; femur / patella left
   out of scope.hardDist, parts.boneDist / cartilageDist, knee.hardDist; skin + soft hidden; tear _femurCap off). Box stop:
   `freeStop` ctx -> instruments in no hole stop on the knee out of the box (cur.free); main.js zoomSDF scales the stop.
+- Fine-tune (owner request 20 Dec 2026, as the hip simulator; code marked "fine-tune"): `js/finetunemath.js` (Node-tested:
+  basis / adjAxis / applyAdj / adjFrom / stepPose, STEP 1 mm / 0.5° (coarse 5 / 2), LIMIT 50 mm / 45°), `js/finetune.js`
+  (FineTune `ft`: bright copy on the rod's mount, grab = OTHER hand's trigger held (scope: left, left rod: right), thumbstick
+  steps, undo, reset). Menu page `tune` (`menu.openTune(which, back)`) from Rod / Probe / Needle / Outside-in pages. Stored
+  as `adjMM` + `adjDeg` in settings.calib and settings.probe (probemath effective / baseOf, rod.apply `rod.untuned`). On the
+  tune page: no probeStick / light post / IO + OI left trigger. hands.js SCOPE_CAL_KEYS + adj.
 - Repair R1 (shared engine; new code marked "repair" in comments): `js/repairmath.js` (Node-tested maths: `analysePass` = needle
   path (knee frame) -> entry / exit, surface upper / lower / edge, crosses the tear, bites each side (mm), angle to the tear,
   capsule exit (soft_cavity wall + 2 mm, approximate), skin exit (R2: env.skinHit, straight on up to 150 mm); `makeStitch` vertical / horizontal / oblique;
@@ -133,10 +139,10 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   Remove last stitch, Reset tear. Repairable: long, bucket (only reduced), radial.
 
 ## Tests (run from repo root)
-- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside|outside|pull>.test.mjs` (tear, repair, skin, danger, inside, outside need tools/parts npm install);
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside|outside|pull|finetune>.test.mjs` (tear, repair, skin, danger, inside, outside need tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4|vr5|vpull>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4|vr5|vpull|vtune>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.

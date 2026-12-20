@@ -285,7 +285,31 @@
 - Tests: new `tests/pull.test.mjs` (28 checks) and `tests/vpull.test.cjs` (browser: handle, one hand, both hands ×2, scope +
   probe stop in the air, glide home, tibia part, whole knee with solid skin). All Node + browser tests pass.
 
+### Fine-tune the rods on the real rods (owner request 20 Dec 2026, like the hip simulator's "Fine-tune tool")
+- New "Fine-tune" page: Rod page "Fine-tune the scope on the real rod" (scope) or Probe page / Needle page / Outside-in page
+  "Fine-tune" (left rod: probe hook, IO cannula, OI needle and grasper are one real rod, so one fine-tune). The Rod or Probe
+  tab stays lit. While the page is shown in MR the rod is drawn bright and see-through on top (yellow tip ball, yellow arrow
+  = which way "+" goes).
+- GRAB (as the hip simulator): hold the OTHER hand's trigger (laser off the panel) and move that hand: the bright rod moves
+  with it as if held; lay it on the real rod, let go = keep (saved). Scope: LEFT trigger; left rod: RIGHT trigger.
+- STEPS: 5 rows with − / + buttons, or either thumbstick up / down on the chosen (▶) row: along the rod, up / down,
+  left / right (as you see it now), hand end up / down, hand end left / right (turn about the tip). 1 mm / 0.5°, coarse
+  5 mm / 2°. Undo (last 30), Reset to calibration. While the page is shown the thumbsticks do not flex the knee / turn the
+  hook / light post, and the left trigger does not drive the IO needle / grasper jaws.
+- Saved as `adjMM` (tip shift, grip frame mm) + `adjDeg` (tilt / turn about the tip) in settings.calib (new) and
+  settings.probe (existed, had no page). New tip calibration clears the shift, new direction calibration clears the turn.
+  Hand swap: the fine-tune goes with the controller (baked in when copied the first time).
+- Code: `js/finetunemath.js` (maths, Node-tested), `js/finetune.js` (FineTune: bright copy, grab, sticks, undo), menu page
+  `tune`, `js/rod.js` apply (fine-tune on top; `rod.untuned`), `js/probemath.js` effective / baseOf (same maths as the
+  scope; the old tilt / turn formula is replaced: old saved probe angles, if any, now mean slightly different turns),
+  `js/hands.js`, `js/calibration.js`, main.js wiring.
+- Tests: new `tests/finetune.test.mjs` (24 checks) and `tests/vtune.test.cjs` (browser: page, buttons, stick, grab with each
+  hand, IO trigger off, layout). phase1, phase3, v4, vr4, vr5 pass (vr4 once failed on timing, passed on a re-run and
+  without the change).
+
 ## Next
+- Owner: try Fine-tune on the Quest: scope and probe, grab with the other hand and the steps. Tell me: is the grab
+  easy (or should it be the grip button)? step sizes right? "Up / down" as you see it OK?
 - Owner: test the pull-out on the Quest: grab the handle with each hand, zoom with both, scope + probe on the knee in the
   air, tibia part. Tell me: handle place / size OK? 10 cm "goes home" distance OK? FPS while it is out (zoomed).
 - Owner: test R2 on the Quest (see "How to test" in the session reply): skin look in each position, prep + drape, tone,

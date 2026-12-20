@@ -48,6 +48,7 @@ import { OIWindows } from './oiwindow.js';     // knee-tears repair R5
 import { WIN_NAME } from './outsidemath.js';
 import { PullOut } from './pull.js';           // knee-tears pull-out: take the knee (or its tibia part) out of the box
 import { swapHands } from './hands.js';
+import { FineTune } from './finetune.js';       // knee-tears fine-tune: lay the virtual rods on the real rods by hand
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
 export const APP_VERSION = '0.9.0';   // knee-tears pull-out (knee / tibia part out of the box, zoom) after repair R5
@@ -250,7 +251,10 @@ const tipText = () => {
   const d = knee.hardDist(rod.tipWorld(new THREE.Vector3()).toArray());
   return d === null ? 'Rod tip: knee not placed yet' : d >= 0 ? `Rod tip to bone / cartilage: ${(d * 1000).toFixed(1)} mm` : `Rod tip INSIDE bone by ${(-d * 1000).toFixed(1)} mm`;
 };
-const menu = createMenu({ S, calib, box, knee, tipText, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
+// knee-tears fine-tune (Rod / Probe page "Fine-tune"): grab with the other hand's trigger, or step with buttons / sticks
+const ft = new FineTune({ S, xr, camera, rod, mounts: { scope: rodMount, probe: probeMount }, onChange: () => refreshPage() });
+const tuneOn = () => menu.tab() === 'tune' && menu.panel.mesh.visible;
+const menu = createMenu({ S, calib, box, knee, tipText, ft, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
   probeCal, shaft, tri, tour, parts, tear, repair, skin, danger, io, oi, oiwin, swapHands: () => swapHandsNow(),
   monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
@@ -486,12 +490,13 @@ renderer.setAnimationLoop(time => {
     xr.leftLaserAlways = !S.settings.probe.on;   // probe in the left hand: its laser shows only on a panel
     box.update(t);                               // calibration samples + fulcrum lock (rod forced through its hole)
     rod.setLost(rodTrack.frozen);
-    if (scope.turnPost(xr.rightStickX, dt)) S.changed();   // right thumbstick X = light post (saved when let go)
+    if (!tuneOn() && scope.turnPost(xr.rightStickX, dt)) S.changed();   // right thumbstick X = light post (saved when let go; not while fine-tuning)
     calib.update(t);                             // records the raw grip while a rod calibration step runs
     probeCal.update(t); shaft.update();          // probe calibration steps, shaft touches
     box.updateAnchor(renderer.xr.getFrame(), renderer.xr.getReferenceSpace());
     poseModel();
-    probeStick(dt);                              // probe-hand stick: up / down = flexion, left / right = turn the hook
+    if (!tuneOn()) probeStick(dt);               // probe-hand stick: up / down = flexion, left / right = turn the hook
+    ft.update(dt, tuneOn());                     // knee-tears fine-tune: grab (other hand's trigger) / thumbstick steps, bright copy
     kneePose.update(t);                          // knee position (femur + patella), animated ~1 s
     // knee in the box (null until the box is calibrated); knee-tears pull-out: or out of it, held / floating / zoomed
     knee.apply(pull.update(dt, box.kneeT(), box.frame ? box.frame.holes.al.p : null, xr.controllers), S.settings.kneeLook);
@@ -504,11 +509,11 @@ renderer.setAnimationLoop(time => {
     box.afterKnee(dt);                           // contact stop: the drawn rod slides back to the surface; then the overlay
     rod.setSlide(box.cur.scope.back); probe.setSlide(box.cur.probe.back);   // v4.3: ...but is still drawn from the controller
     // knee-tears repair R4: the IO needle (left trigger = advance, grip = pull back; not on the Probe page: calibration)
-    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && menu.tab() !== 'probe', grip: xr.leftGripHeld && !pull.heldBy('left'), place: knee.place ? knee.group.matrix : null });
+    io.update(dt, { cannula: ioCannula(), trig: xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab()), grip: xr.leftGripHeld && !pull.heldBy('left'), place: knee.place ? knee.group.matrix : null });
     if (io.buzz && S.settings.contact.buzz) xr.pulse('left', io.buzz[0], io.buzz[1]);   // needle tip in the meniscus, moving
     // knee-tears repair R5: outside-in (OI needle in a window / grasper in a portal; left trigger = grasper jaws)
     oiwin.update(t); oiwin.draw(menu.tab() === 'oi' || leftRod() === 'oi');
-    const oiTrig = xr.leftTriggerHeld && menu.tab() !== 'probe';
+    const oiTrig = xr.leftTriggerHeld && !['probe', 'tune'].includes(menu.tab());   // knee-tears fine-tune: left trigger = grab there
     probe.setJaws(leftRod() === 'grasp' && oiTrig);
     oi.update(dt, { needle: oiNeedle(), grasper: oiGrasper(), trig: oiTrig, place: knee.place ? knee.group.matrix : null });
     if (oi.buzz && S.settings.contact.buzz) xr.pulse('left', oi.buzz[0], oi.buzz[1]);   // OI needle tip in the meniscus, moving
@@ -542,4 +547,4 @@ renderer.setAnimationLoop(time => {
 
 window.__app = { THREE, S, settings: S.settings, scene, camera, renderer, xr, rod, rodMount, rodTrack, calib, box, knee, menu, debug,
   parts, scope, monitor, contact, kneePose, kneeToScan, updateScopeInfo, APP_VERSION, probe, probeMount, probeTrack, probeCal, shaft, tri, tour,
-  swapHandsNow, tear, repair, skin, danger, io, oi, oiwin, pull };
+  swapHandsNow, tear, repair, skin, danger, io, oi, oiwin, pull, ft };
