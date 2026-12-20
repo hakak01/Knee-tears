@@ -1,6 +1,7 @@
 // knee-tears browser test (IWER Quest emulator): grip moves the OR monitor or the menu panel (owner request 20 Dec 2026).
 // 1. No Drill / Tour tabs on the panel.
 // 2. Right laser on the monitor: laser + dot shown; right grip = grab; the monitor follows the hand, upright; let go = saved.
+// 2b. A knee handle behind the monitor on the laser line: the monitor still wins; in front: the handle wins.
 // 3. Left laser on the panel + left grip: the panel follows the hand; let go: it stays there.
 // 4. Fine-tune page: a grip with the laser on the monitor does NOT grab it (the grip = coarse steps there).
 // 5. Left rod = outside-in needle: the left grip does not grab (tool grip); the right grip still does.
@@ -102,6 +103,24 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   const m2 = await page.evaluate(() => ({ p: __app.monitor.position.toArray(), saved: __app.settings.scope.monitor.has }));
   ok(d3(m2.p, m1.p) < 0.002 && m2.saved, 'let go: the monitor stays and is saved');
   await shot('grab-monitor.png');
+
+  // ---- 2b. a knee handle BEHIND the monitor on the laser line: the monitor still wins (bug seen on the Quest, 20 Dec 2026)
+  const mb = await page.evaluate(() => { const T = __app.THREE, M = __app.monitor; M.updateMatrixWorld();
+    const ball = new T.Mesh(new T.SphereGeometry(0.06, 12, 8), new T.MeshBasicMaterial()); __app.scene.add(ball); ball.updateMatrixWorld();
+    window.__ball = ball; window.__oldTargets = __app.xr.getTargets; __app.xr.getTargets = () => [ball]; return M.position.toArray(); });
+  await page.evaluate(m => { const T = __app.THREE, from = [m[0] + 0.1, m[1] - 0.1, m[2] + 0.7];
+    const d = new T.Vector3(...m).sub(new T.Vector3(...from)).normalize(); __ball.position.copy(new T.Vector3(...m).addScaledVector(d, 0.4)); __ball.updateMatrixWorld();
+    __aim('right', from, m); }, mb); await sleep(500);
+  ok(await page.evaluate(() => !__st('right').aim), 'handle behind the monitor: the laser is on the monitor, not the handle');
+  await squeeze('right', 1); await page.evaluate(() => __move('right', [0, 0.05, 0])); await sleep(500);
+  const mb2 = await page.evaluate(() => __app.monitor.position.toArray());
+  ok(Math.abs(mb2[1] - mb[1] - 0.05) < 0.01, 'handle behind the monitor: the grip moves the monitor');
+  await squeeze('right', 0);
+  await page.evaluate(m => { const T = __app.THREE, from = [m[0] + 0.1, m[1] - 0.1, m[2] + 0.7];
+    const d = new T.Vector3(...m).sub(new T.Vector3(...from)).normalize(); __ball.position.copy(new T.Vector3(...m).addScaledVector(d, -0.3)); __ball.updateMatrixWorld();
+    __aim('right', from, m); }, mb2); await sleep(500);
+  ok(await page.evaluate(() => !!__st('right').aim), 'handle in FRONT of the monitor: the handle still wins');
+  await page.evaluate(() => { __app.xr.getTargets = __oldTargets; __app.scene.remove(__ball); });
 
   // ---- 3. panel, left hand
   const p0 = await page.evaluate(() => __app.menu.panel.mesh.position.toArray());

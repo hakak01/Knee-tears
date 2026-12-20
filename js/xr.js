@@ -187,11 +187,13 @@ export class XRSystem {
         s.ray.scale.z = 1.5;
       }
       // knee-tears pull-out: no panel hit -> the knee handle (laser + dot shown on it)
-      s.aim = !h ? tg : null;
+      // knee-tears: the monitor in front of the knee handle wins (it used to lose to a handle BEHIND it)
+      let gb = !h && grabbables.length ? this.raycaster.intersectObjects(grabbables, false)[0] || null : null;
+      if (gb && tg && tg.distance < gb.distance) gb = null;
+      s.aim = !h && !gb ? tg : null;
       if (s.aim) { s.ray.scale.z = s.aim.distance; s.dot.visible = true; s.dot.position.copy(s.aim.point); }
       else if (!h) s.dot.visible = false;
       // knee-tears: no panel / handle hit -> the monitor (laser + dot shown on it, so a grip can take it)
-      const gb = !h && !s.aim && grabbables.length ? this.raycaster.intersectObjects(grabbables, false)[0] || null : null;
       if (gb) { s.ray.scale.z = gb.distance; s.dot.visible = true; s.dot.position.copy(gb.point); }
       // the right hand holds the rod: show its laser only while it points at a panel (pull-out: or at the knee handle; knee-tears: or the monitor)
       s.ray.visible = (s.hand === 'left' && this.leftLaserAlways) || !!h || !!s.aim || !!gb;

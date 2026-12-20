@@ -52,7 +52,7 @@ import { swapHands } from './hands.js';
 import { FineTune } from './finetune.js';       // knee-tears fine-tune: lay the virtual rods on the real rods by hand
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.9.0';   // knee-tears pull-out (knee / tibia part out of the box, zoom) after repair R5
+export const APP_VERSION = '0.9.1';   // knee-tears: grip moves the monitor / panel (monitor in front of the knee handle wins)
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
