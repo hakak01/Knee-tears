@@ -2,12 +2,16 @@
 // settings.hands.swap exchanges the hands, see js/xr.js). Drawn at true scale: shaft 3 mm, hook leg 5 mm.
 // Calibrated with the same steps as the scope (js/calibration.js on settings.probe) + fine adjust (probemath.effective).
 // Probe phase 5: a metal copy on the scope layer, so the hook shows in the arthroscope picture (settings.probe.inScope).
+// knee-tears repair R4: the same rod can be the inside-out (IO) cannula (settings.repair.rod 'io'): the hook is replaced by a
+// curved end (js/insidemath.js cannulaFrame: zone = how much it bends, curve left / right) that ends at the calibrated tip.
+// cornerL = where the bend starts, so the hole lock and the bone stop (js/boxmode.js) treat it as they treat the hook.
 import * as THREE from 'three';
 import { settings } from './settings.js';
 import { hookFrame, effective, SHAFT_D_M, TIP_R_M } from './probemath.js';
 import { SCOPE_LAYER } from './scope.js';
 import { scopeLook } from './optics.js';
 import { xray } from './rod.js';
+import { cannulaFrame, CURVES, IO } from './insidemath.js';   // repair R4
 
 // Probe phase 5: the copy the SCOPE camera sees (layer SCOPE_LAYER only), true scale, satin steel: shaft 3 mm, tapering
 // over the last 2 mm to the bend (1.8 mm), hook leg 1.8 -> 1.4 mm, round tip 1.6 mm. Same tip / bend / shaft line as the
@@ -39,6 +43,14 @@ export class Probe {
     for (const m of Object.values(this.scope)) { m.layers.set(SCOPE_LAYER); this.scopeGroup.add(m); }
     this.group.add(this.scopeGroup);
     this.lost = false;
+    // repair R4: the IO cannula's curved end (room + scope copy; geometry made in apply())
+    this.cannula = new THREE.Mesh(new THREE.BufferGeometry(), grey); this.cannula.name = 'IO cannula'; this.cannula.visible = false;
+    this.cannulaX = xray(this.cannula, 0xc9d1d6, 0.4);
+    this.group.add(this.cannula);
+    this.scope.cannula = new THREE.Mesh(this.cannula.geometry, steel); this.scope.cannula.layers.set(SCOPE_LAYER); this.scope.cannula.visible = false;
+    this.scopeGroup.add(this.scope.cannula);
+    this.mode = 'probe';
+    this.exitL = new THREE.Vector3(0, 0, -1);
   }
 
   /** Put cylinder m between points a and b (grip frame). */
@@ -51,11 +63,25 @@ export class Probe {
 
   /** Read settings.probe (calibration + fine adjust) and move the meshes. Cheap: nothing to do when nothing changed. */
   apply() {
-    const p = settings.probe, key = JSON.stringify([p.hasTip, p.tipM, p.hookDeg, p.hasAxis, p.axis, p.lenM, p.adjDeg, p.adjMM]);
+    const p = settings.probe, rp = settings.repair || {}, io = rp.rod === 'io', z = (io && rp.io) || {};   // repair R4
+    const key = JSON.stringify([p.hasTip, p.tipM, p.hookDeg, p.hasAxis, p.axis, p.lenM, p.adjDeg, p.adjMM, io, z.zone, z.curve]);
     this.showInScope();
     if (key === this.key) return;
     this.key = key;
-    const e = effective(p), f = hookFrame(e.tip, p.hookDeg, undefined, e.axis);
+    const e = effective(p);
+    let f = hookFrame(e.tip, p.hookDeg, undefined, e.axis);
+    this.mode = io ? 'io' : 'probe';
+    if (io) {   // repair R4: the cannula: straight shaft to the bend, curved end to the tip; the needle leaves along exitL
+      const hf = hookFrame(e.tip, CURVES[z.curve] ?? CURVES.left, undefined, e.axis), c = cannulaFrame(e.tip, hf.d, hf.h, z.zone);
+      f = { d: hf.d, h: hf.h, corner: c.corner, tip: [...e.tip] };
+      this.exitL = new THREE.Vector3(...c.e);
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c.arc.map(q => new THREE.Vector3(...q))), 16, IO.cannulaR, 12, false);
+      const old = this.cannula.geometry;
+      this.cannula.geometry = this.cannulaX.geometry = this.scope.cannula.geometry = g;
+      old.dispose();
+    }
+    for (const m of [this.hook, this.tip, this.scope.taper, this.scope.elbow, this.scope.hook, this.scope.tip]) m.visible = !io;
+    this.cannula.visible = this.scope.cannula.visible = io;
     this.dir = new THREE.Vector3(...f.d);
     const base = f.corner.map((x, i) => x - e.lenM * f.d[i]);   // shaft runs from the clamp end to the hook corner
     this.baseL = new THREE.Vector3(...base);         // clamp end of the shaft (grip frame): the TRUE one (the mesh may move)
@@ -65,7 +91,7 @@ export class Probe {
     this.seg(this.hook, f.corner, f.tip);
     this.tip.position.fromArray(f.tip);
     const S = this.scope, taper = f.corner.map((x, i) => x - SC.taperM * f.d[i]);   // scope copy
-    this.seg(S.shaft, base, taper);
+    this.seg(S.shaft, base, io ? f.corner : taper);
     this.seg(S.taper, taper, f.corner);
     this.seg(S.hook, f.corner, f.tip);
     S.elbow.position.fromArray(f.corner);
@@ -100,6 +126,8 @@ export class Probe {
     return { tip: this.tip.position.clone().applyMatrix4(M), corner: this.cornerL.clone().applyMatrix4(M), base: this.baseL.clone().applyMatrix4(M) };
   }
   dirWorld(v = new THREE.Vector3()) { this.apply(); return v.copy(this.dir).applyQuaternion(this.group.getWorldQuaternion(new THREE.Quaternion())); }
+  /** repair R4: direction the needle leaves the cannula tip, in the room (unit). */
+  exitWorld(v = new THREE.Vector3()) { this.apply(); return v.copy(this.exitL).applyQuaternion(this.group.getWorldQuaternion(new THREE.Quaternion())); }
 }
 
 /** Live drift (fine-adjust page): spread of the drawn tip over the last 3 s while you tilt around a dot. */

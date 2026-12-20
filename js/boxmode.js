@@ -461,7 +461,7 @@ export class BoxMode {
       if (!st) { this.stopD[name] = null; if (name === 'probe') { this.menEng = null; if (!cur.id) this.probeIn = false; } }
       cur.stop = st;
       for (const e of tr.update(st, hitM)) this._event(e, name, role);
-      const b = s.buzz && name === 'probe' && tr.tissue === 'meniscus' ? tr.buzz(hitM) : 0;   // knee-tears: probe on meniscus only
+      const b = s.buzz && name === 'probe' && tr.tissue === 'meniscus' && (!this.c.probeBuzz || this.c.probeBuzz()) ? tr.buzz(hitM) : 0;   // knee-tears repair R4: not the IO cannula   // knee-tears: probe on meniscus only
       if (b > 0) this.c.pulse(role, b, 40);   // resistance: a light, growing buzz while the probe pushes the meniscus
     }
     this._overlay();

@@ -85,6 +85,19 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   danger.setPose after the skin. repairmath `outside()` = needle outside the meniscus (spoon stop, nearest structure);
   repair.js tie() -> knot warning. `settings.repair {side off|medial|lateral, medial/lateral {backMM, upMM}, spoon, danger,
   assist}`. Repair page bottom half (y 540-870). `js/skin.js` setCut(fn) = per-vertex 'cut' attribute, shader discard.
+- Repair R4 (inside-out in MR; code marked "repair R4"): `js/insidemath.js` (Node-tested: ROD_MODES / ROD_READY (probe, io now;
+  oi, grasp = R5), ZONES ant 10° / mid 25° / post 45° (APPROXIMATE), CURVES left / right, IO constants, cannulaFrame (curved end
+  ending at the calibrated tip; corner = bend start), advance (straight needle, bone + spoon stop, 0.25 mm checks), passReady
+  (crossed the meniscus and capsule passed / on the spoon), takeReady, liveLines), `js/inside.js` (InsideOut: needle line
+  locked in the knee frame at the first trigger press; trigger press +10 mm, held = 8 mm/s, grip held = pull back; buzz
+  sampled every 0.5 mm of this frame's travel; live analysePass every 0.12 s; auto addPass; the assistant takes the needle
+  0.8 s after it is 10 mm out of the skin or on the spoon; needle drawn room + ASSIST_LAYER + SCOPE_LAYER; `io.sim = {tip, e}`
+  (knee frame) for tests). `js/probe.js` mode 'io' draws the cannula instead of the hook (cornerL = bend start, so the box hole
+  lock / stop / "Probe to joint" work unchanged; exitWorld()). `js/xr.js` leftTriggerHeld, leftGripHeld, onYButton (short Y
+  < 0.4 s). main.js: ioCannula() (drawn cannula tip + exit dir, knee frame; null while "Probe to joint" passes the front),
+  io.update after box.afterKnee; no probe buzz / torn-part drag / monitor grab with the cannula (boxmode `probeBuzz`).
+  Menu: "Needle" page (`pages.needle`, from the Repair page "Inside-out ▸"; Repair tab stays lit). `settings.repair.rod`
+  ('probe' | 'io'), `settings.repair.io {zone, curve}`.
 - Repair R1 (shared engine; new code marked "repair" in comments): `js/repairmath.js` (Node-tested maths: `analysePass` = needle
   path (knee frame) -> entry / exit, surface upper / lower / edge, crosses the tear, bites each side (mm), angle to the tear,
   capsule exit (soft_cavity wall + 2 mm, approximate), skin exit (R2: env.skinHit, straight on up to 150 mm); `makeStitch` vertical / horizontal / oblique;
@@ -97,10 +110,10 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   Remove last stitch, Reset tear. Repairable: long, bucket (only reduced), radial.
 
 ## Tests (run from repo root)
-- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger>.test.mjs` (tear, repair, skin, danger need tools/parts npm install);
+- Node: `node tests/<knee|box|track|sdf|pose|motion|soft|size|haptics|tear|repair|skin|danger|inside>.test.mjs` (tear, repair, skin, danger, inside need tools/parts npm install);
   `node tests/calibmath.test.mjs "$PWD/js/calibmath.js"`.
 - Browser (Quest emulator, slow: run ONE at a time): `python3 -m http.server 8123 &` then
-  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3>.test.cjs <dir> http://localhost:8123/index.html`.
+  `node tests/<phase1|phase2|phase3|v4|v43|v45|v2a|v2b|vpm|vr1|vr2|vr3|vr4>.test.cjs <dir> http://localhost:8123/index.html`.
   `<dir>/pkgs/{three-0.176.0,iwer-2.8.0,three-mesh-bvh-0.9.1}/package` must hold the unpacked npm packages
   (`npm pack three@0.176.0` etc., then `tar xzf` into those folders); jsDelivr is blocked here, the tests route it there.
   Playwright is pre-installed globally. "[agent-proxy] cdn.jsdelivr.net 403" lines are harmless.
