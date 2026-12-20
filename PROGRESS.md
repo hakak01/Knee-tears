@@ -322,7 +322,21 @@
   coarse, stick up on each hand, knee / rod mode unchanged, grab) pass; vpull, vr5 pass. vr4 fails here the same way on
   the code before this change (slow emulator, ~10 FPS: timing), so not caused by it.
 
+### Panel clean-up + grip moves the monitor or the panel (owner request 20 Dec 2026)
+- Drill and Tour tabs removed from the panel (8 tabs now, a little wider). js/tri.js / js/tour.js stay in the code but are not
+  run (no drill / tour lines on the monitor). Right trigger / A no longer have drill / tour jobs.
+- Grip (EITHER hand) with that hand's laser on the OR monitor or on the menu panel = grab it; it follows the controller,
+  stays upright and faces you; let go = it stays (the monitor is also saved, as before). If the laser crosses both, the nearer
+  one. The laser + dot now also show on the monitor (the scope hand's laser used to show only on the panel).
+- Not grabbed: on the Fine-tune page (grip = coarse steps there); with the LEFT hand while its grip is a tool grip (probe in a
+  box hole, inside-out needle out, outside-in needle / grasper); while the knee is pulled out (2nd grip = zoom); when the
+  laser hits the pull-out handle first. Before, only the left grip could move the monitor and the panel could not be moved.
+- Tests: new tests/vgrab.test.cjs (no Drill / Tour tabs; right grip moves the monitor, saved; left grip moves the panel;
+  not on the Fine-tune page; not with the OI needle in the left hand). tests/phase3.test.cjs: tour test removed, the drill
+  test kept only as a probe-in-the-joint check at the same 5 spots.
+
 ## Next
+- Owner: on the Quest, point at the monitor or the panel and hold the grip to move it (either hand). Tell me if it is easy.
 - Owner: try Fine-tune on the Quest (now hip style): scope and probe; arrows, stick press / B / Y to change arrow or ring,
   sticks to step, grip = coarse, grab with the other hand. Tell me: arrows easy to see? step sizes right?
 - Owner: test the pull-out on the Quest: grab the handle with each hand, zoom with both, scope + probe on the knee in the

@@ -1,8 +1,7 @@
 // Browser test (IWER Quest emulator), Kn33-box phase 3: soft tissue (loads, scope only, bends with the knee positions, free
 // tissue out of bone, pushed aside by the scope, red-out in the fat pad), probe hook on the LEFT controller through AM (in a
-// hole, in the scope picture, cartilage touch), triangulation drill (5 targets: see, probe in view, touch) and the diagnostic
-// tour (9 stops, each reached with a straight 30° scope through AL in the position its hint names; the light post is turned
-// to centre the stop). Rod and probe are moved by driving the emulated controllers.
+// hole, in the scope picture, cartilage touch) at the old drill target spots (knee-tears: the Drill and Tour pages were
+// removed, owner request 20 Dec 2026, and so were their tests). Rod and probe are moved by driving the emulated controllers.
 // Run: python3 -m http.server 8123 &  node tests/phase3.test.cjs <dir with pkgs/...> http://localhost:8123/index.html [shots dir]
 // (pkgs: three-0.176.0, iwer-2.8.0, three-mesh-bvh-0.9.1, each from `npm pack`, unpacked in <dir>/pkgs/<name>-<version>/package)
 const { chromium } = require('playwright');
@@ -184,40 +183,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
     const j = P.soft.tissueAt(P.followPoint([0.018, 0.004, 0.012])); return { fat: t && t.fat, amount: t && t.amount, joint: j && j.amount, jmm: j && j.mm, nF, nBad, deepMM: -best.d * 1000 }; });
   ok(ro.fat && ro.amount > 0.3 && ro.joint === 0, `lens in the fat pad (${ro.deepMM.toFixed(0)} mm deep): yellow ${(ro.amount * 100).toFixed(0)} %; in the joint (medial, by the condyle): ${ro.joint} · fat-pad points that do not map back at this pose: ${ro.nBad} of ${ro.nF}`);
 
-  // ---- 4. tour: 9 stops, each in the position its hint names, through the hole the knee's AL portal is on there
-  //      (extension / valgus: knee on its back, TOP; 90°: AL; figure-of-4: on its side, LOW)
-  await page.evaluate(() => { __app.settings.tour.holdS = 1; __app.menu.setTab('tour'); });
-  await press('trigger');   // right trigger on the Tour page = start
-  ok(await page.evaluate(() => __app.tour.state === 'run' && __app.tour.i === 0), 'Tour page: right trigger starts the tour');
-  const POSN = { Extension: ['ext', 0, 'top'], Valgus: ['valgus', 90, 'top'], '90°': ['flex90', 90, 'al'], 'Figure-of-4': ['fig4', 90, 'low'] };
-  const nStops = await page.evaluate(async () => (await import('./js/tour.js')).STOPS.length);
-  const seenStops = [];
-  for (let i = 0; i < nStops; i++) {
-    const st = await page.evaluate(() => ({ i: __app.tour.i, j: __app.tour.j, state: __app.tour.state }));
-    if (st.state !== 'run') break;
-    const h = await page.evaluate(() => __app.tour.row(__app.tour.i).text);
-    const hintText = await page.evaluate(async () => (await import('./js/tour.js')).STOPS[__app.tour.i].hint);
-    const [pid, fl, hole] = POSN[Object.keys(POSN).find(k => hintText.startsWith(k))];
-    await posture(pid, fl);
-    let okStop = true;
-    const npts = await page.evaluate(async () => (await import('./js/tour.js')).STOPS[__app.tour.i].pts.length);
-    for (let j = 0; j < npts; j++) {
-      const t = await page.evaluate(() => __app.tour.point());
-      const pl = await page.evaluate(([t, h]) => findView(t, h), [t, hole]);
-      if (!pl) { console.log(`     stop ${i + 1}: no placement found`); okStop = false; break; }
-      const err = await aim(pl, t, hole);
-      let adv = false;   // the emulator runs slower than real time: wait up to 6 s for the hold
-      for (let k = 0; k < 30 && !adv; k++) { await sleep(200); adv = await page.evaluate(([i, j]) => __app.tour.i > i || __app.tour.j > j || __app.tour.state === 'done', [i, j]); }
-      const why = await page.evaluate(() => __app.tour.whyText());
-      console.log(`     stop ${i + 1}${npts > 1 ? '.' + (j + 1) : ''} ${h.replace(/^\d+\s+/, '')} (${pid}, ${hole.toUpperCase()}): lens ${pl.dm.toFixed(0)} mm, ${pl.ang.toFixed(0)}° off the shaft, view error ${err.toFixed(1)}° -> ${adv ? 'SEEN' : why}`);
-      if (j === 0) await shot(`p3-tour-${i + 1}.png`);
-      if (!adv) { okStop = false; break; }
-    }
-    if (okStop) seenStops.push(i + 1);
-    else await press('a');   // A = skip the stop
-  }
-  const tr = await page.evaluate(() => ({ state: __app.tour.state, last: __app.tour.last, saved: __app.settings.tour.results.length }));
-  ok(tr.state === 'done' && tr.saved >= 1 && seenStops.length >= 8, `tour done: ${seenStops.length} of 9 stops seen (${seenStops.join(', ')}), time ${tr.last && tr.last.timeS} s, saved`);
+  // (4. the diagnostic tour test was removed with the Tour page: knee-tears, owner request 20 Dec 2026)
 
   // ---- 5. probe hook (LEFT controller) through AM
   await posture('flex90', 90);
@@ -246,35 +212,27 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await page.evaluate(() => { const T = __app.THREE, h = new T.Vector3(...__app.box.frame.holes.am.p), n = new T.Vector3(...__app.box.frame.holes.am.n);
     __probePose(h.clone().addScaledVector(n, -0.03).toArray(), n.toArray()); });
   await sleep(2500);
-  // ---- 6. drill: 5 targets (see it with the scope, probe tip into view, touch it)
-  await page.evaluate(() => { __app.settings.tri.reachMM = 3; __app.menu.setTab('drill'); });
-  await press('trigger');
-  ok(await page.evaluate(() => __app.tri.drill.state === 'run' && __app.tri.marker.visible !== undefined), 'Drill page: right trigger starts the drill');
-  let touched = 0, probeChecked = false;
-  for (let i = 0; i < 5; i++) {
+  // ---- 6. probe in the joint at the 5 drill target spots (knee-tears: the Drill page was removed, owner request 20 Dec 2026;
+  //      the probe checks stay): scope sees the spot, the probe tip goes 1 mm off it through AM
+  let probeChecked = false;
+  for (let i = 0; i < 5 && !probeChecked; i++) {
     const tk = await page.evaluate(i => __app.tri.point(i), i);
     const pl = await page.evaluate(t => findView(t, 'al', { minMM: 8, maxMM: 20, off: [15, 45] }), tk);
-    if (!pl) { console.log(`     target ${i + 1}: no scope placement`); await press('a'); continue; }
+    if (!pl) { console.log(`     spot ${i + 1}: no scope placement`); continue; }
     await aim(pl, tk); await sleep(800);
     const off = await page.evaluate(async t => { const tW = toRoom(t), c = __app.scope.camera.getWorldPosition(new __app.THREE.Vector3());
-      // probe tip 1 mm off the surface toward the lens
       const d = c.clone().sub(new __app.THREE.Vector3(...tW)).normalize().multiplyScalar(0.001).add(new __app.THREE.Vector3(...tW));
       return __probeTip(d.toArray()); }, tk);
-    for (let k = 0; k < 30; k++) { await sleep(200); if (await page.evaluate(i => __app.tri.drill.i > i || __app.tri.drill.state === 'done', i)) break; }
-    const r = await page.evaluate(i => ({ i: __app.tri.drill.i, state: __app.tri.drill.state, step: __app.tri.drill.step, live: __app.tri.liveText().text, row: __app.tri.row(i).right,
-      hole: __app.box.cur.probe.id, inScope: __app.scope.probeScan() !== null, push: __app.parts.soft.U.uPW.value, tip: __app.contact.live && __app.contact.live.tip }), i);
-    if (!probeChecked && r.tip) {   // v4.3: at the first target where the probe is IN the joint (Probe to joint: before that it passes)
-      ok(r.hole === 'am' && r.inScope && r.push === 1, `probe in the AM hole, drawn in the scope picture, pushes soft tissue (tip ${off.toFixed(1)} mm from where it was put, target ${i + 1})`);
-      ok(r.tip && r.tip.gapMM < 2, `probe tip on the knee: ${r.tip && r.tip.gapMM.toFixed(1)} mm from ${r.tip && r.tip.tissue}`);
-      await shot('p3-drill-probe.png'); probeChecked = true;
+    await sleep(1500);
+    const r = await page.evaluate(() => ({ hole: __app.box.cur.probe.id, inScope: __app.scope.probeScan() !== null, push: __app.parts.soft.U.uPW.value, tip: __app.contact.live && __app.contact.live.tip }));
+    console.log(`     spot ${i + 1}: lens ${pl.dm.toFixed(0)} mm, probe tip ${off.toFixed(1)} mm off, hole ${r.hole}, tip ${r.tip ? r.tip.gapMM.toFixed(1) + ' mm from ' + r.tip.tissue : 'not in the joint'}`);
+    if (r.tip) {   // v4.3: the first spot where the probe is IN the joint (Probe to joint: before that it passes)
+      ok(r.hole === 'am' && r.inScope && r.push === 1, `probe in the AM hole, drawn in the scope picture, pushes soft tissue (tip ${off.toFixed(1)} mm from where it was put, spot ${i + 1})`);
+      ok(r.tip.gapMM < 2, `probe tip on the knee: ${r.tip.gapMM.toFixed(1)} mm from ${r.tip.tissue}`);
+      await shot('p3-probe.png'); probeChecked = true;
     }
-    const done = r.i > i || r.state === 'done';
-    console.log(`     target ${i + 1}: lens ${pl.dm.toFixed(0)} mm, probe tip ${off.toFixed(1)} mm off -> ${done ? 'TOUCHED ' + r.row : r.step + ' · ' + r.live}`);
-    if (done) touched++; else await press('a');
   }
   if (!probeChecked) ok(false, 'probe tip on the knee: the probe never got into the joint');
-  const dr = await page.evaluate(() => ({ state: __app.tri.drill.state, saved: __app.settings.tri.results.length, touches: __app.contact.probeT.touches.tip }));
-  ok(dr.state === 'done' && dr.saved >= 1 && touched >= 4, `drill ${dr.state}: ${touched} of 5 targets touched, ${dr.saved} saved; probe tip touches: cartilage ${dr.touches.cartilage}, meniscus ${dr.touches.meniscus}, bone ${dr.touches.bone}`);
 
   // ---- 7. scope push: the synovium near the lens is pushed out of the scope (js/soft.js softMoveJS)
   const pu = await page.evaluate(() => {
@@ -292,9 +250,11 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(pu && (pu.n === 0 || pu.worst > 0.98), `scope push: ${pu ? pu.n : '-'} synovium points within ${await page.evaluate(() => __app.settings.soft.pushMM)} mm of the shaft are moved out of it`);
 
   // ---- 8. panel pages
-  const pages = await page.evaluate(() => ['probe', 'drill', 'tour', 'knee'].map(t => { __app.menu.setTab(t); __app.menu.panel.draw(); return __app.menu.tab() === t; }));
-  ok(pages.every(Boolean), 'Probe, Drill, Tour and Knee pages draw');
-  if (SHOTS) { await page.evaluate(() => { __app.menu.setTab('tour'); }); await sleep(300); await page.screenshot({ path: path.join(SHOTS, 'p3-panel.png') }); }
+  const pages = await page.evaluate(() => ['probe', 'knee'].map(t => { __app.menu.setTab(t); __app.menu.panel.draw(); return __app.menu.tab() === t; }));
+  ok(pages.every(Boolean), 'Probe and Knee pages draw');
+  const gone = await page.evaluate(() => !('drill' in __app.menu.pages) && !('tour' in __app.menu.pages));
+  ok(gone, 'no Drill / Tour pages (knee-tears: removed)');
+  if (SHOTS) { await page.evaluate(() => { __app.menu.setTab('probe'); }); await sleep(300); await page.screenshot({ path: path.join(SHOTS, 'p3-panel.png') }); }
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
   await browser.close();

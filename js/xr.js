@@ -3,7 +3,7 @@
 // in mixed reality the virtual objects must stay locked to the real room.
 // Quest controller buttons: [0] trigger, [1] grip, [3] stick press, [4] A/X, [5] B/Y; axes[2], axes[3] = thumbstick.
 // Right trigger and A drive the rod calibration; the right thumbstick X turns the light post (rightStickX).
-// Left grip button (squeeze) grabs the OR monitor.
+// Grip (either hand, knee-tears) with its laser on the OR monitor or the menu panel grabs it (js/main.js onSqueeze -> grabScreen).
 // knee-tears pull-out: either grip with its laser on the knee handle (js/pull.js) takes the knee: onSqueeze(hand, down, s) is
 // asked first (true = taken, the monitor grab does not see it); getTargets() = extra meshes the laser shows on (s.aim = hit).
 import * as THREE from 'three';
@@ -54,6 +54,7 @@ export class XRSystem {
     this.yDownT = 0;
     this.onSqueeze = null;        // knee-tears pull-out: (hand, down, state) => true if it took the squeeze
     this.getTargets = null;       // knee-tears pull-out: () => meshes the laser also points at (the knee handle)
+    this.getGrabbables = null;    // knee-tears: () => meshes a grip can move (the OR monitor): the laser shows on them
 
     const cmf = new XRControllerModelFactory();
     const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -155,6 +156,7 @@ export class XRSystem {
     const panels = this.getPanels().filter(p => p.mesh.visible);
     const meshes = panels.map(p => p.mesh);
     const targets = this.getTargets ? this.getTargets() : [];   // knee-tears pull-out
+    const grabbables = this.getGrabbables ? this.getGrabbables() : [];   // knee-tears: the monitor
     let holdExit = false;
     this.rightStickX = 0;
     for (const s of this.controllers) {
@@ -188,8 +190,11 @@ export class XRSystem {
       s.aim = !h ? tg : null;
       if (s.aim) { s.ray.scale.z = s.aim.distance; s.dot.visible = true; s.dot.position.copy(s.aim.point); }
       else if (!h) s.dot.visible = false;
-      // the right hand holds the rod: show its laser only while it points at a panel (pull-out: or at the knee handle)
-      s.ray.visible = (s.hand === 'left' && this.leftLaserAlways) || !!h || !!s.aim;
+      // knee-tears: no panel / handle hit -> the monitor (laser + dot shown on it, so a grip can take it)
+      const gb = !h && !s.aim && grabbables.length ? this.raycaster.intersectObjects(grabbables, false)[0] || null : null;
+      if (gb) { s.ray.scale.z = gb.distance; s.dot.visible = true; s.dot.position.copy(gb.point); }
+      // the right hand holds the rod: show its laser only while it points at a panel (pull-out: or at the knee handle; knee-tears: or the monitor)
+      s.ray.visible = (s.hand === 'left' && this.leftLaserAlways) || !!h || !!s.aim || !!gb;
       if (s.hand === 'left') {   // probe hand trigger (not while its laser is on a panel)
         const t = !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
         if (t && !this.lPrev && !h && this.onLeftTrigger) this.onLeftTrigger();
