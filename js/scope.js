@@ -11,7 +11,8 @@
 //   capsule, fat pad…) do not stop it: they have no real counterpart; Phase 3 bends them away (js/soft.js).
 //   The drawn rod in the room still follows the real rod.
 // - The picture is rendered to a texture, then shown on the monitor with a fisheye lens mapping (distortion setting:
-//   none -> equidistant -> strong barrel), a round black mask, lens vignetting and a small notch at the light post side.
+//   none -> equidistant -> strong barrel), a round black mask, lens vignetting and a small notch (marker) OPPOSITE the
+//   light post, at the side the lens looks to (knee-tears, owner request 21 Dec 2026: post up -> marker at 6 o'clock).
 // - Phase 4 optics (js/optics.js): the only light is the spot at the lens, inverse-square fall-off (1 at 20 mm);
 //   auto-exposure (the picture is measured on the GPU, the light is turned up/down to keep it equally bright);
 //   saline haze by depth, floating particles, small rising bubbles; wet tissue looks; slight colour fringe at the
@@ -288,7 +289,9 @@ export class Scope {
     const qt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt);
     // turn to the post, tilt, turn back: the view sweeps around the rod but the image stays upright
     this.lens.quaternion.copy(qa).multiply(qt).multiply(qa.clone().invert());
-    this.screen.material.uniforms.notch.value = a;  // notch on the image at the light post side
+    // knee-tears (owner request 21 Dec 2026): the marker is OPPOSITE the post = the side the lens looks to
+    // (post 12 o'clock -> lens looks down -> marker at 6 o'clock on the monitor)
+    this.screen.material.uniforms.notch.value = a + Math.PI;
   }
 
   /** Light post from the right thumbstick X (-1..1). Returns true when a turn has just ended (time to save). */
@@ -443,7 +446,7 @@ export class Scope {
             col *= mix(1.0, 1.0 - vig, smoothstep(0.55, 1.0, r));  // lens vignetting
             col = mix(col, vec3(0.9, 0.04, 0.03), red * smoothstep(0.8 - 0.12 * red, 0.97, r));   // contact: red rim, wider when pushing
             col *= smoothstep(1.0, 0.985, r);                       // soft round edge
-            vec2 nd = vec2(-sin(notch), cos(notch));                // light post side of the circle
+            vec2 nd = vec2(-sin(notch), cos(notch));                // marker side of the circle (opposite the light post)
             float along = dot(p, nd), across = abs(dot(p, vec2(nd.y, -nd.x)));
             if (along > 0.9 && across < (along - 0.9) * 0.7) col = vec3(0.0);   // small notch
           }

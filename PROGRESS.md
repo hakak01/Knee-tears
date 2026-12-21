@@ -357,6 +357,13 @@
   A keeps its calibration jobs on the Rod / Box / Probe / Outside-in pages. Old saved lensAway / widthM are ignored.
 - Version v0.9.3. Tests: phase2 (checks the removed buttons are gone) and vgrab pass.
 
+### Scope marker on the monitor (owner request 21 Dec 2026)
+- Checked against a real scope: light post up (12 o'clock) -> the 30° lens looks DOWN (was already right) -> the marker
+  (small black notch at the picture edge) must be at the BOTTOM (6 o'clock). It was at the top (on the post side): fixed
+  (js/scope.js setLens: marker opposite the post, i.e. on the side the lens looks to). It still turns round the picture
+  as the post turns (post 3 o'clock -> lens looks left -> marker at 9 o'clock).
+- Version v0.9.4. Test: phase2 now checks post 12 -> looks down + marker 6 o'clock, post 3 -> looks left + marker 9; passes.
+
 ## Next
 - Owner: on the Quest, point at the monitor or the panel and hold the grip to move it (either hand). Tell me if it is easy.
 - Owner: try Fine-tune on the Quest (now hip style): scope and probe; arrows, stick press / B / Y to change arrow or ring,

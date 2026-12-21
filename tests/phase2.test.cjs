@@ -131,6 +131,22 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   ok(sv.id === 'al' && sv.lens !== null, `scope in AL, lens ${sv.lens && sv.lens.toFixed(1)} mm from the knee`);
   ok(sv.mean > 20 && sv.lit > 0.2, `scope picture shows the knee (mean ${sv.mean.toFixed(0)} of 255, ${(sv.lit * 100).toFixed(0)} % lit)`);
   ok(/30° scope/.test(sv.info) && /Post 12 o'clock/.test(sv.info), 'monitor corner text: 30° scope, post 12 o\'clock');
+  // knee-tears (owner request 21 Dec 2026): post 12 o'clock -> lens looks DOWN, monitor marker at 6 o'clock;
+  // post 3 o'clock -> lens looks LEFT (9 o'clock), marker at 9 o'clock. Rod frame: -Z along the rod, +Y up, +X right.
+  const lk = await page.evaluate(() => {
+    const sc = __app.scope, s = __app.settings.scope, out = {};
+    for (const deg of [0, 90]) {
+      s.postDeg = deg; sc.setLens();
+      const v = new __app.THREE.Vector3(0, 0, -1).applyQuaternion(sc.lens.quaternion), n = sc.screen.material.uniforms.notch.value;
+      out[deg] = { view: [v.x, v.y], mark: [-Math.sin(n), Math.cos(n)] };   // marker direction on the picture (x right, y up)
+    }
+    s.postDeg = 0; sc.setLens();
+    return out;
+  });
+  ok(lk[0].view[1] < -0.45 && Math.abs(lk[0].view[0]) < 1e-6 && lk[0].mark[1] < -0.999,
+    `post 12 o'clock: lens looks down (${lk[0].view[1].toFixed(2)}), marker at 6 o'clock`);
+  ok(lk[90].view[0] < -0.45 && Math.abs(lk[90].view[1]) < 1e-6 && lk[90].mark[0] < -0.999,
+    `post 3 o'clock: lens looks left (${lk[90].view[0].toFixed(2)}), marker at 9 o'clock`);
   const shot = async name => { if (!SHOTS) return; const url = await page.evaluate(() => { const n = 384, b = __app.scope.snapshot(n), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), im = x.createImageData(n, n);
     for (let y = 0; y < n; y++) im.data.set(b.subarray(4 * n * (n - 1 - y), 4 * n * (n - y)), 4 * n * y); x.putImageData(im, 0, 0); return c.toDataURL('image/png'); });
     fs.writeFileSync(path.join(SHOTS, name), Buffer.from(url.split(',')[1], 'base64')); };

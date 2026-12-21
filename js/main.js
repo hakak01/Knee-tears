@@ -52,7 +52,7 @@ import { swapHands } from './hands.js';
 import { FineTune } from './finetune.js';       // knee-tears fine-tune: lay the virtual rods on the real rods by hand
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.9.3';   // knee-tears: Scope page clean-up (no Post reset / lens toward / Monitor here / Size; no X panel)
+export const APP_VERSION = '0.9.4';   // knee-tears: monitor marker opposite the light post (post up -> marker at 6 o'clock)
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();

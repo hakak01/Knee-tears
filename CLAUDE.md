@@ -59,7 +59,8 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   tibia turned out `pose.erDeg` (0/5/10/15/20°; femur turned IN about +y through the middle of the two contact centres), MCL
   pie-crust `pose.pieCrust` (+3 mm medial opening at full stress, Han 2020 / Erdem 2021); lateral condyle re-seated on the
   tibia. Same holes as valgus (`boxmath.js siteFor`).
-- `js/scope.js` (scope picture + FPS line), `js/rod.js`, `js/probe.js`, `js/calibration.js` / `calibmath.js` /
+- `js/scope.js` (scope picture + FPS line; lens always looks AWAY from the light post; monitor marker OPPOSITE the post:
+  post 12 o'clock -> marker 6 o'clock, owner request 21 Dec 2026), `js/rod.js`, `js/probe.js`, `js/calibration.js` / `calibmath.js` /
   `shaftcal.js` (rod / probe calibration), `js/menu.js` / `panel.js` (in-VR panel; Knee page has the credit line).
 - Haptics: `js/contactmath.js` `pulseFor` / `meniscusBuzz`, `js/contact.js`, `js/boxmode.js` — vibration ONLY for the
   probe on the meniscus or a torn part (touch, slide, press, moving a held torn part; bucket / flap half-way pulse).
