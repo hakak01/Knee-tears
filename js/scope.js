@@ -275,7 +275,7 @@ export class Scope {
     u.sat.value = L.satPct / 100;
     u.contrast.value = L.contrastPct / 100;
     u.vig.value = L.vignettePct / 100;
-    this.monitor.scale.setScalar(s.monitor.widthM / BASE_W);
+    this.monitor.scale.setScalar(0.6 / BASE_W);   // knee-tears (owner request 21 Dec 2026): monitor fixed 600 mm wide
     this.setLens();
   }
 
@@ -283,7 +283,7 @@ export class Scope {
   setLens() {
     const s = settings.scope;
     const a = -s.postDeg * D2R;                    // clockwise seen from behind = negative about +Z
-    const tilt = (s.lensAway ? -1 : 1) * s.lensDeg * D2R;
+    const tilt = -s.lensDeg * D2R;                 // knee-tears (owner request 21 Dec 2026): always looks AWAY from the post
     const qa = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
     const qt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt);
     // turn to the post, tilt, turn back: the view sweeps around the rod but the image stays upright

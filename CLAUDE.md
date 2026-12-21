@@ -66,7 +66,7 @@ AL–AM 49 mm. Condyles 90.2 mm wide (a big man's knee); "average man" size = ×
   Calibration "hold still / captured" buzzes are kept.
 - `js/tri.js` / `trimath.js` (5 drill targets), `js/tour.js` / `tourmath.js` (tour stops): NOT on the panel and not run since
   20 Dec 2026 (owner request); tri.point() still used by tests. Monitor / panel move: main.js `grabScreen` (either grip,
-  laser on it; not on the tune page, not the left tool grip, not while the knee is pulled out), xr.js `getGrabbables`.
+  laser on it; X no longer brings the panel (21 Dec 2026); not on the tune page, not the left tool grip, not while the knee is pulled out), xr.js `getGrabbables`.
 - Tears (step 2A): `js/tear.js` (Tear class: select / reset, swaps the meniscus mesh via `knee.setMeniscus`, follows the
   slide via `knee.menHook`, probe drag in `update(dt, realProbeTip)` from main.js, `dist` for `parts.menTouch`),
   `js/tearmath.js` (models, moves, tear-aware distance, `dragStep`), menu Tear tab, `settings.tear {type, men, loc}`.

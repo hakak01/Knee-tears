@@ -210,9 +210,10 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++
   await shot('scope-left-90.png');
   await page.evaluate(() => { __app.settings.box.side = 'right'; __app.S.changed(); });
 
-  // ---- monitor: "Monitor here" saves it in the box frame
-  await page.evaluate(() => __app.menu.pages.scope.find(i => i.label === 'Monitor here').onPress());
-  ok(await page.evaluate(() => __app.settings.scope.monitor.has && __app.settings.scope.monitor.rel === 'box'), 'Monitor here: saved next to the box');
+  // ---- knee-tears (owner request 21 Dec 2026): Post reset, Lens looks toward / away, Monitor here, Size gone; monitor 600 mm
+  const gone = await page.evaluate(() => __app.menu.pages.scope.map(i => (typeof i.label === 'function' ? i.label() : i.label) || '')
+    .filter(t => /^Post |Lens looks|Monitor here|^Size |Lens to surface|panel here/.test(t)));
+  ok(gone.length === 0, 'scope page: removed buttons are gone' + (gone.length ? ': ' + gone.join(', ') : ''));
   await page.evaluate(() => __app.menu.setTab('scope'));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'mr-scope-page.png') });
 

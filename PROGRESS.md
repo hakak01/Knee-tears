@@ -349,6 +349,14 @@
 - Tests: tests/pull.test.mjs (handle point, follows flexion, above the box, off the joint, out = femur line) and
   tests/vpull.test.cjs (handle place in the app; touch grab without the laser; back home) pass; vgrab still passes.
 
+### Scope page clean-up (owner request 21 Dec 2026)
+- Removed from the Scope page: "Post … (reset)", "Lens looks AWAY / TOWARD post" (the lens now ALWAYS looks away from the
+  post, as a real scope), "Monitor here", monitor "Size" (fixed 600 mm wide), the "Lens to surface …" line. The page is
+  closed up (no gaps). The help line "X = panel here · grip … · hold B / Y = leave" under every page is gone, and the X button
+  no longer brings the panel (it is still put in front of you at each start; grip moves it). Hold B / Y still leaves MR.
+  A keeps its calibration jobs on the Rod / Box / Probe / Outside-in pages. Old saved lensAway / widthM are ignored.
+- Version v0.9.3. Tests: phase2 (checks the removed buttons are gone) and vgrab pass.
+
 ## Next
 - Owner: on the Quest, point at the monitor or the panel and hold the grip to move it (either hand). Tell me if it is easy.
 - Owner: try Fine-tune on the Quest (now hip style): scope and probe; arrows, stick press / B / Y to change arrow or ring,
