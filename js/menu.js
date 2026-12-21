@@ -41,7 +41,7 @@ const W = 600, H = 1020, PX_PER_M = 1800;  // 0.33 m × 0.57 m in the room
 const T = (x, y, w, h, label, o = {}) => ({ type: 'label', x, y, w, h, label, ...o });
 const B = (x, y, w, h, label, onPress, o = {}) => ({ type: 'button', x, y, w, h, label, onPress, size: 22, ...o });
 
-/** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorHere(), monitorText(),
+/** a = { S, calib, box, knee, tipText(), exitMR(), setSide(s), cycleLook(), debugLines(), scope, kneePose, contact, monitorText(),
  *  applyScope(), probeCal, shaft, parts, tear, repair, skin } */
 const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];   // next value of a button's list
 export function createMenu(a) {
@@ -54,7 +54,7 @@ export function createMenu(a) {
   let exitT = 0;
   const exitSure = () => performance.now() - exitT < 3000;
   const common = () => [
-    T(20, 880, 330, 44, 'X = panel here · grip with the laser on the panel or monitor = move it · hold B / Y = leave', { size: 15, wrap: true, lineHeight: 19, color: '#8fb0b8' }),   // knee-tears: grip moves
+    // knee-tears (owner request 21 Dec 2026): the "X = panel here ..." help line removed (grip moves the panel)
     B(360, 878, 220, 50, () => (exitSure() ? 'Press again to exit' : 'Exit MR'), () => { if (exitSure()) { exitT = 0; a.exitMR(); } else exitT = performance.now(); },
       { size: 20, active: exitSure }),
     T(20, 936, 560, 70, () => a.debugLines().join('\n'), { size: 18, wrap: true, color: '#8fb0b8', lineHeight: 22 }),
@@ -148,24 +148,21 @@ export function createMenu(a) {
     B(20, 186, 180, 52, () => `Scope view: ${onOff(sc().on)}`, set(() => { sc().on = !sc().on; }), { size: 19 }),
     B(210, 186, 180, 52, () => `Lens ${sc().lensDeg}°`, set(() => { sc().lensDeg = next([30, 70, 0], sc().lensDeg); })),
     B(400, 186, 180, 52, () => `Look: ${sc().look === 'simple' ? 'simple' : 'real'}`, () => { sc().look = sc().look === 'simple' ? 'real' : 'simple'; S.changed(); }),   // v4.6
-    B(20, 246, 275, 52, () => `Post ${postClock(sc().postDeg)} (reset)`, set(() => { sc().postDeg = 0; })),
-    B(305, 246, 275, 52, () => `Lens looks ${sc().lensAway ? 'AWAY from' : 'TOWARD'} post`, set(() => { sc().lensAway = !sc().lensAway; }), { size: 19 }),
-    B(20, 306, 180, 52, () => `View ${sc().fovDeg}°`, set(() => { sc().fovDeg = next([85, 100, 115], sc().fovDeg); })),
-    B(210, 306, 180, 52, () => `Light ${sc().lightPct} %`, set(() => { sc().lightPct = next([50, 75, 100, 150, 200], sc().lightPct); })),
-    B(400, 306, 180, 52, () => `Picture ${S.settings.optics.res}`, set(() => { S.settings.optics.res = next([1024, 768, 512], S.settings.optics.res); })),
-    B(20, 366, 180, 52, 'Monitor here', () => a.monitorHere()),
-    B(210, 366, 180, 52, () => `Size ${Math.round(sc().monitor.widthM * 1000)} mm`, set(() => { sc().monitor.widthM = next([0.4, 0.6, 0.8, 1.0], sc().monitor.widthM); })),
-    B(400, 366, 180, 52, () => `Debug: ${onOff(sc().debug)}`, set(() => { sc().debug = !sc().debug; })),
-    T(20, 424, 560, 30, () => a.monitorText(), { size: 19, color: '#8fb0b8' }),
-    T(20, 456, 560, 30, () => { const s = a.scope; return s.lensMM === null ? 'Lens: not in the knee' : `Lens to surface ${s.lensMM.toFixed(1)} mm${s.clamped ? ' · TOUCHING (held off)' : ''}${s.outside ? ' · outside the joint' : ''}`; }, { size: 21, color: COLORS.info }),
-    T(20, 500, 560, 30, 'Contact stop (the drawn rod stops on the knee)', { size: 22, weight: 700, color: '#ffffff' }),
-    B(20, 536, 180, 52, () => `Stop: ${onOff(bc().on)}`, () => { bc().on = !bc().on; S.changed(); }),
-    B(210, 536, 180, 52, () => `Hit at ${bc().hitMM} mm`, () => { bc().hitMM = next(HIT_STEPS, bc().hitMM); S.changed(); }),
-    B(400, 536, 180, 52, () => `Menisci stop: ${onOff(sc().menisciStop)}`, () => { sc().menisciStop = !sc().menisciStop; S.changed(); }, { size: 19 }),
-    B(20, 596, 180, 52, () => `Buzz: ${onOff(bc().buzz)}`, () => { bc().buzz = !bc().buzz; S.changed(); }),
-    B(210, 596, 180, 52, () => `Red edge: ${onOff(bc().red)}`, () => { bc().red = !bc().red; S.changed(); }),
-    B(400, 596, 180, 52, () => `Probe to joint: ${onOff(bc().passFront)}`, () => { bc().passFront = !bc().passFront; S.changed(); }, { size: 19 }),   // v4.2
-    T(20, 656, 560, 210, () => { const v = a.box.contactView(); return [...v.lines, v.hits, `Scope sheath scuffs on cartilage: ${a.contact.total()}`, v.other, v.last].filter(Boolean).join('\n'); },
+    // knee-tears (owner request 21 Dec 2026): Post reset, Lens looks toward / away, Monitor here, monitor Size and the
+    // "Lens to surface" line removed. The lens always looks away from the post; the monitor is fixed 600 mm wide.
+    B(20, 246, 180, 52, () => `View ${sc().fovDeg}°`, set(() => { sc().fovDeg = next([85, 100, 115], sc().fovDeg); })),
+    B(210, 246, 180, 52, () => `Light ${sc().lightPct} %`, set(() => { sc().lightPct = next([50, 75, 100, 150, 200], sc().lightPct); })),
+    B(400, 246, 180, 52, () => `Picture ${S.settings.optics.res}`, set(() => { S.settings.optics.res = next([1024, 768, 512], S.settings.optics.res); })),
+    B(20, 306, 180, 52, () => `Debug: ${onOff(sc().debug)}`, set(() => { sc().debug = !sc().debug; })),
+    T(20, 370, 560, 30, () => a.monitorText(), { size: 19, color: '#8fb0b8' }),
+    T(20, 414, 560, 30, 'Contact stop (the drawn rod stops on the knee)', { size: 22, weight: 700, color: '#ffffff' }),
+    B(20, 450, 180, 52, () => `Stop: ${onOff(bc().on)}`, () => { bc().on = !bc().on; S.changed(); }),
+    B(210, 450, 180, 52, () => `Hit at ${bc().hitMM} mm`, () => { bc().hitMM = next(HIT_STEPS, bc().hitMM); S.changed(); }),
+    B(400, 450, 180, 52, () => `Menisci stop: ${onOff(sc().menisciStop)}`, () => { sc().menisciStop = !sc().menisciStop; S.changed(); }, { size: 19 }),
+    B(20, 510, 180, 52, () => `Buzz: ${onOff(bc().buzz)}`, () => { bc().buzz = !bc().buzz; S.changed(); }),
+    B(210, 510, 180, 52, () => `Red edge: ${onOff(bc().red)}`, () => { bc().red = !bc().red; S.changed(); }),
+    B(400, 510, 180, 52, () => `Probe to joint: ${onOff(bc().passFront)}`, () => { bc().passFront = !bc().passFront; S.changed(); }, { size: 19 }),   // v4.2
+    T(20, 572, 560, 290, () => { const v = a.box.contactView(); return [...v.lines, v.hits, `Scope sheath scuffs on cartilage: ${a.contact.total()}`, v.other, v.last].filter(Boolean).join('\n'); },
       { size: 20, wrap: true, lineHeight: 27 }),
   ];
   // ---- Position: flexion (any angle 0–90°), extension, valgus stress, figure-of-4 ----

@@ -60,7 +60,6 @@ export function defaults() {
     scope: {
       on: true,                       // render the scope view
       lensDeg: 30,                    // lens angle (0, 30 or 70)
-      lensAway: true,                 // true: the lens looks away from the light post (post up = looking down)
       postDeg: 0,                     // light post, clockwise seen from behind the scope, 0 = up (12 o'clock)
       look: 'real',                   // v4.6 scope in the room: 'real' (camera head + steel scope) | 'simple' (cyan rod)
       fovDeg: 100,                    // lens field of view (whole circle)
@@ -70,7 +69,7 @@ export function defaults() {
       envelopeMM: 15,                 // joint envelope: the lens stays within this distance of bone
       debug: false,                   // debug overlay on the monitor
       // monitor pose: rel 'knee' = in the scan frame (comes back with the registration), 'room' = MR floor frame
-      monitor: { has: false, rel: 'room', p: [0, 0, 0], q: [0, 0, 0, 1], widthM: 0.6 },
+      monitor: { has: false, rel: 'room', p: [0, 0, 0], q: [0, 0, 0, 1] },   // knee-tears: width fixed 600 mm (js/scope.js)
     },
     // session 5a: inside parts from the second scan (models/parts, made by tools/parts/build.mjs)
     parts: {

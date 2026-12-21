@@ -52,7 +52,7 @@ import { swapHands } from './hands.js';
 import { FineTune } from './finetune.js';       // knee-tears fine-tune: lay the virtual rods on the real rods by hand
 import { KS, SIZES, sizeText, sizeWord } from './kneescale.js';
 
-export const APP_VERSION = '0.9.2';   // knee-tears: pull-out handle on the femoral shaft, grab by touch
+export const APP_VERSION = '0.9.3';   // knee-tears: Scope page clean-up (no Post reset / lens toward / Monitor here / Size; no X panel)
 const $ = id => document.getElementById(id);
 const status = t => { $('status').textContent = t; };
 S.load();
@@ -257,12 +257,12 @@ const ft = new FineTune({ S, xr, camera, rod, mounts: { scope: rodMount, probe: 
 const tuneOn = () => menu.tab() === 'tune' && menu.panel.mesh.visible;
 const menu = createMenu({ S, calib, box, knee, tipText, ft, exitMR: () => xr.exit(), debugLines: () => debug.text().slice(0, 3), scope, kneePose, contact,
   probeCal, shaft, tri, tour, parts, tear, repair, skin, danger, io, oi, oiwin, swapHands: () => swapHandsNow(),
-  monitorHere: () => monitorHere(), monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
+  monitorText: () => monitorText(), applyScope: () => { scope.applySettings(); S.changed(); },
   setSide: () => { S.settings.box.side = 'right'; S.changed(); refreshPage(); },   // knee-tears: right knee only (no mirroring)
   cycleLook: () => { const L = ['solid', 'see', 'off']; S.settings.kneeLook = L[(L.indexOf(S.settings.kneeLook) + 1) % 3]; S.changed(); } });
 menu.panel.mesh.visible = false;
 scene.add(menu.panel.mesh);
-xr.onXButton = () => placeInFront(menu.panel.mesh, 0.55, 0.28, 0.12);
+// knee-tears (owner request 21 Dec 2026): X no longer brings the panel; it is placed in front at the start, grip moves it
 // right trigger / A act on the page shown: Rod (calibration), Box, Probe (shaft touches) (knee-tears: no Drill / Tour pages)
 xr.onRightTrigger = () => {
   const tab = menu.tab();
@@ -317,7 +317,6 @@ function loadMonitor() {
   M.decompose(monitor.position, monitor.quaternion, new THREE.Vector3());   // the size (scale) stays
   return true;
 }
-function monitorHere() { placeInFront(monitor, 1.0, -0.25, 0); saveMonitor(); }
 function monitorText() {
   const m = S.settings.scope.monitor;
   if (!m.has) return 'Monitor: not saved (shows in front of you). Grip on it = move.';
@@ -325,7 +324,7 @@ function monitorText() {
 }
 // knee-tears (owner request 20 Dec 2026): EITHER grip with that hand's laser on the menu panel or the OR monitor grabs it (the
 // nearer one if the laser crosses both); it follows the controller, upright, facing me; let go: the monitor is saved (the
-// panel is not: X still brings it in front). The knee handle (pull-out) wins when the laser hits it first. Not with the
+// panel is not: it is placed in front at each start). The knee handle (pull-out) wins when the laser hits it first. Not with the
 // left hand while its grip is a tool grip: probe in a hole, inside-out needle out, outside-in needle / grasper.
 function grabScreen(hand, s) {
   if (hand === 'left' && (box.cur.probe.id || io.n.locked || oi.on)) return false;
